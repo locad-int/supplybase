@@ -105,6 +105,7 @@
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
   :root {
     --bg: #f4f5f7;
@@ -969,6 +970,17 @@
     }
 
   }
+
+  /* Site chip (top bar) */
+  #site-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  #site-chip .i { width: 14px; height: 14px; }
+  #site-chip.locked { cursor: default; } #site-chip.locked .sc-caret { display: none; }
+  body[data-site]:not([data-site="cabuyao"]) #site-chip { background: #eff6ff; border-color: #93c5fd; color: #1e40af; }
+  #site-pop { display: none; position: absolute; top: calc(100% + 8px); right: 0; min-width: 240px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.14); padding: 12px; z-index: 3000; cursor: default; white-space: normal; font-weight: 400; }
+  #site-chip.open #site-pop { display: block; }
+  #site-pop .site-opt { display: flex; justify-content: space-between; align-items: center; width: 100%; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 8px 10px; margin-top: 6px; font-size: 13px; cursor: pointer; }
+  #site-pop .site-opt.on { border-color: var(--accent); background: rgba(22,163,74,.06); }
+  #site-pop .site-opt span { font-size: 11px; color: var(--muted); }
 </style>
 <style>
   /* ─── SHELFIE CHAT (refresh) ─────────────────────────────────────────────── */
@@ -1566,6 +1578,7 @@ body.sb2 .dash-kpi, body.sb2 .dash-section { border-color: var(--border); box-sh
     <div id="nav-inventory" class="nav-item active" data-tab="inventory" draggable="true" onclick="switchTab('inventory')"><span class="em">📋 </span><svg class="i" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span>Inventory</span><span class="nav-drag-handle">⠿</span></div>
     <div id="nav-usage" class="nav-item" data-tab="usage" draggable="true" onclick="switchTab('usage')"><span class="em">📝 </span><svg class="i" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r=".8"/><circle cx="4" cy="12" r=".8"/><circle cx="4" cy="18" r=".8"/></svg><span>Usage Log</span><span class="nav-drag-handle">⠿</span></div>
     <div id="nav-reorder" class="nav-item" data-tab="reorder" draggable="true" onclick="switchTab('reorder')"><span class="em">🔄 </span><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2 3h3l2.5 12.5h12L22 7H6.2"/></svg><span>Reorder</span><span class="nav-drag-handle">⠿</span></div>
+    <div id="nav-transfers" class="nav-item" data-tab="transfers" style="display:none" onclick="switchTab('transfers')"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg><span>Transfers</span></div>
     <div id="nav-report" class="nav-item" data-tab="report" draggable="true" onclick="switchTab('report')"><span class="em">💰 </span><svg class="i" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg><span>Cost Report</span><span class="nav-drag-handle">⠿</span></div>
     <div id="nav-dashboard" class="nav-item" data-tab="dashboard" draggable="true" onclick="switchTab('dashboard')"><span class="em">📊 </span><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span><span class="nav-drag-handle">⠿</span></div>
     <div id="nav-requests" class="nav-item" data-tab="requests" draggable="true" onclick="switchTab('requests')"><span class="em">🛒 </span><svg class="i" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg><span>Requests</span><span class="nav-drag-handle">⠿</span><span id="req-nav-badge" class="nav-unread-badge" style="display:none">0</span></div>
@@ -1623,6 +1636,10 @@ body.sb2 .dash-kpi, body.sb2 .dash-section { border-color: var(--border); box-sh
       <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="gs-ph">Search items, POs, DRs, invoices…</span><span class="gs-kbd" id="gs-kbd">Ctrl K</span>
     </button>
     <div class="topbar-right" style="display:flex;align-items:center;gap:12px">
+      <div id="site-chip" role="button" tabindex="0" aria-haspopup="true" style="display:none" onclick="toggleSitePop(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleSitePop(event)}">
+        <svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="site-chip-name">Cabuyao</span><span class="sc-caret">▾</span>
+        <div id="site-pop" onclick="event.stopPropagation()"></div>
+      </div>
       <span id="xm-count" title="Christmas countdown"></span>
       <!-- TEST MODE (superusers only): a small chip instead of a full-width banner -->
       <div id="testmode-banner" role="button" tabindex="0" aria-haspopup="true" onclick="toggleTmPop(event)" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleTmPop(event)}" title="Test Mode is on — click for options">
@@ -1841,6 +1858,25 @@ body.sb2 .dash-kpi, body.sb2 .dash-section { border-color: var(--border); box-sh
   </div>
 
   <!-- COST REPORT TAB -->
+  <div class="tab-panel" id="tab-transfers">
+    <div class="filters">
+      <div class="ro-seg" role="tablist" aria-label="Show">
+        <button type="button" data-f="open" class="on" onclick="setTransferFilter('open')">In transit <span class="c" id="tr-c-open"></span></button>
+        <button type="button" data-f="received" onclick="setTransferFilter('received')">Received <span class="c" id="tr-c-received"></span></button>
+        <button type="button" data-f="all" onclick="setTransferFilter('all')">All <span class="c" id="tr-c-all"></span></button>
+      </div>
+      <button id="btn-new-transfer" class="btn btn-primary" onclick="openNewTransfer()" style="display:none">+ New transfer</button>
+      <button class="btn btn-secondary" onclick="renderTransfers(true)">↻ Refresh</button>
+    </div>
+    <div id="tr-note" style="margin-bottom:10px"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Transfer</th><th>Route</th><th>Lines</th><th>Value</th><th>Shipped</th><th>Status</th><th></th></tr></thead>
+        <tbody id="tr-body"></tbody>
+      </table>
+    </div>
+  </div>
+
   <div class="tab-panel" id="tab-report">
     <div class="filters rpt-toolbar">
       <div class="rpt-range" title="Report period">
@@ -3645,6 +3681,11 @@ body.sb2 .dash-kpi, body.sb2 .dash-section { border-color: var(--border); box-sh
     <div id="season-settings" style="display:flex;flex-direction:column;gap:8px"></div>
 
     <hr style="border:none;border-top:1px solid var(--border);margin:16px 0 12px">
+    <p style="color:var(--muted);font-size:13px;margin-bottom:4px">📍 <strong>Sites</strong></p>
+    <p style="color:var(--muted);font-size:11px;margin-bottom:10px">Each site has its own stock, counts, usage, reorders and reports. Stock moves between sites with Transfers.</p>
+    <div id="site-settings"></div>
+
+    <hr style="border:none;border-top:1px solid var(--border);margin:16px 0 12px">
     <p style="color:var(--muted);font-size:13px;margin-bottom:4px">💬 <strong>Shelfie in Slack</strong></p>
     <p style="color:var(--muted);font-size:11px;margin-bottom:10px">Who asked Shelfie in Slack and when. What they asked isn't recorded.</p>
     <button type="button" class="btn btn-secondary" onclick="openShelfieUsage()" style="font-size:12px">View Slack usage</button>
@@ -3792,7 +3833,7 @@ var testModePreview = false;
 // The single choke point every "browse the catalog" surface should read from
 // instead of db.items directly, so hidden items disappear everywhere at once.
 function catalogItems() {
-  if (!testModeActive) return db.items;
+  if (!testModeActive || currentSite !== SITE_DEFAULT) return db.items;
   return db.items.filter(function(i) { return testModeItemIds.indexOf(i.id) !== -1; });
 }
 // Test-mode bypass for superuser search/browse: lets a superuser still find and
@@ -3804,10 +3845,617 @@ function catalogItemsForSearch() {
   return catalogItems();
 }
 function isLogVisible(l) {
-  return !testModeActive || testModeItemIds.indexOf(l.itemId) !== -1;
+  return !testModeActive || currentSite !== SITE_DEFAULT || testModeItemIds.indexOf(l.itemId) !== -1;
 }
 function isReqVisible(r) {
-  return !testModeActive || testModeItemIds.indexOf(r.itemId) !== -1;
+  return !testModeActive || currentSite !== SITE_DEFAULT || testModeItemIds.indexOf(r.itemId) !== -1;
+}
+
+// ─── SITES (more than one warehouse) ─────────────────────────────────────────
+// Each item belongs to one site (items.site; blank = Cabuyao). After every load
+// the full data is kept in RAW and `db` is narrowed to the current site — its
+// items plus everything tied to them (logs, reorders, POs, counts, requests) —
+// so every screen, report and Shelfie answer is per site without changes of
+// its own. Switching site re-fetches and re-narrows. Needs sites_transfers_setup.sql
+// (adds items.site / purchase_orders.site); until then everything is Cabuyao.
+var SITE_DEFAULT = 'cabuyao';
+var SITES_KEY = 'sites', SITE_ACCESS_KEY = 'siteAccess';
+var SITES = [{ id: 'cabuyao', name: 'Cabuyao', address: '' }, { id: 'cebu', name: 'Cebu', address: '' }];
+var siteAccess = {};               // username (lower-case) → site id; that account stays on that site
+var currentSite = SITE_DEFAULT;
+var MS = { colItems: null, colPo: null, colTransfers: null }; // schema checks (null = not checked yet)
+var RAW = { items: [], logs: [], reorders: [], purchaseOrders: [], reconciliations: [], reqs: [], _byId: {} };
+
+function siteRec(id) { return SITES.find(function(s) { return s.id === id; }) || { id: id, name: id ? id.charAt(0).toUpperCase() + id.slice(1) : '', address: '' }; }
+function siteName(id) { return siteRec(id || SITE_DEFAULT).name; }
+function itemSite(it) { return (it && it.site) || SITE_DEFAULT; }
+function multiSiteReady() { return MS.colItems === true; }
+function siteOfItemId(id) { var it = RAW._byId[id]; return it ? itemSite(it) : SITE_DEFAULT; }
+function poSiteOf(po) {
+  if (po && po.site) return po.site;
+  var rid = po && (po.reorderIds || [])[0];
+  var r = rid && RAW.reorders.find(function(x) { return x.id === rid; });
+  return r ? siteOfItemId(r.itemId) : SITE_DEFAULT;
+}
+function recSiteOf(rec) {
+  if (rec && rec.site) return rec.site;
+  var L = rec && rec.lines, first = Array.isArray(L) ? L.find(function(l) { return l && l.itemId; }) : null;
+  return first ? siteOfItemId(first.itemId) : SITE_DEFAULT;
+}
+function reqSiteOf(r) { return (r && r.site) || siteOfItemId(r && r.itemId); }
+function _siteIndex() { RAW._byId = {}; RAW.items.forEach(function(i) { RAW._byId[i.id] = i; }); }
+function _siteHasOthers() { return RAW.items.some(function(i) { return itemSite(i) !== SITE_DEFAULT; }); }
+
+// Called right after items/logs/reorders/POs/counts are fetched
+function _siteCapture() {
+  RAW.items = (db.items || []).slice(); RAW.logs = (db.logs || []).slice(); RAW.reorders = (db.reorders || []).slice();
+  RAW.purchaseOrders = (db.purchaseOrders || []).slice(); RAW.reconciliations = (db.reconciliations || []).slice();
+  _siteIndex();
+  _siteApply();
+}
+function _siteApply() {
+  if (!multiSiteReady() && currentSite !== SITE_DEFAULT) currentSite = SITE_DEFAULT;
+  var s = currentSite;
+  db.items = RAW.items.filter(function(i) { return itemSite(i) === s; });
+  db.logs = RAW.logs.filter(function(l) { return siteOfItemId(l.itemId) === s; });
+  db.reorders = RAW.reorders.filter(function(r) { return siteOfItemId(r.itemId) === s; });
+  db.purchaseOrders = RAW.purchaseOrders.filter(function(p) { return poSiteOf(p) === s; });
+  db.reconciliations = RAW.reconciliations.filter(function(r) { return recSiteOf(r) === s; });
+  if (RAW.reqs && RAW.reqs.length) db_reqs = RAW.reqs.filter(function(r) { return reqSiteOf(r) === s; });
+  document.body.setAttribute('data-site', s);
+}
+function _siteScopeReqs() { RAW.reqs = (db_reqs || []).slice(); db_reqs = RAW.reqs.filter(function(r) { return reqSiteOf(r) === currentSite; }); }
+
+async function _siteProbe() {
+  if (!sb) return;
+  var chk = async function(table, col) { try { var r = await sb.from(table).select(col).limit(1); return !(r && r.error); } catch (e) { return false; } };
+  var res = await Promise.all([chk('items', 'site'), chk('purchase_orders', 'site'), chk('stock_transfers', 'id')]);
+  MS.colItems = res[0]; MS.colPo = res[1]; MS.colTransfers = res[2];
+}
+
+// Which site an account works in. Non-superusers assigned to a site stay there.
+function _siteLockedFor(user, role) { var u = String(user || '').toLowerCase(); return role !== 'superuser' && siteAccess[u] ? siteAccess[u] : ''; }
+function canSwitchSite() { return multiSiteReady() && !_siteLockedFor(currentUser && currentUser.username, currentRole); }
+function _siteStoreKey() { return 'sb_site:' + ((currentUser && currentUser.username) || ''); }
+function _siteAfterRole() {
+  var want = SITE_DEFAULT;
+  if (multiSiteReady()) {
+    var locked = _siteLockedFor(currentUser && currentUser.username, currentRole);
+    if (locked) want = locked;
+    else { try { want = localStorage.getItem(_siteStoreKey()) || SITE_DEFAULT; } catch (e) {} }
+    if (!SITES.some(function(s) { return s.id === want; })) want = SITE_DEFAULT;
+  }
+  var changed = want !== currentSite;
+  currentSite = want;
+  if (changed) { _siteApply(); _siteRerender(); }
+  renderSiteChip();
+}
+function _siteRerender() {
+  try { updateSummary(); renderInventory(); renderLogs(); renderReorder(); renderRequests(); updateRequestBadge(); } catch (e) { console.warn(e); }
+  var act = document.querySelector('.tab-panel.active');
+  if (act) { var t = act.id.replace('tab-', ''); if (t === 'dashboard' && typeof renderDashboard === 'function') renderDashboard(); if (t === 'report') { try { renderReport(); renderVariance(); } catch (e) {} } if (t === 'transfers') renderTransfers(); }
+}
+async function setSite(id) {
+  if (!canSwitchSite() || id === currentSite || !SITES.some(function(s) { return s.id === id; })) { closeSitePop(); return; }
+  closeSitePop();
+  document.querySelectorAll('.modal-bg.open').forEach(function(m) { m.classList.remove('open'); });
+  currentSite = id;
+  try { localStorage.setItem(_siteStoreKey(), id); } catch (e) {}
+  _siteApply(); _siteRerender(); renderSiteChip();
+  if (typeof logAudit === 'function') logAudit('Switched site', siteName(id));
+  if (typeof toastMsg === 'function') toastMsg('Now working in ' + siteName(id));
+  refreshData(); // re-fetch so the new site's view is fully current
+}
+function renderSiteChip() {
+  var chip = document.getElementById('site-chip');
+  if (!chip) return;
+  var show = multiSiteReady() && !!currentRole && currentRole !== 'brand' && (_siteHasOthers() || currentSite !== SITE_DEFAULT || currentRole === 'superuser');
+  chip.style.display = show ? '' : 'none';
+  if (!show) return;
+  var sw = canSwitchSite();
+  document.getElementById('site-chip-name').textContent = siteName(currentSite);
+  chip.classList.toggle('locked', !sw);
+  chip.title = sw ? 'Working in ' + siteName(currentSite) + ' — click to switch site' : 'Your account works in ' + siteName(currentSite);
+  var pop = document.getElementById('site-pop');
+  if (pop) pop.innerHTML = '<div class="tm-pop-t">Switch site</div>' + SITES.map(function(s) {
+    var on = s.id === currentSite;
+    return '<button type="button" class="site-opt' + (on ? ' on' : '') + '" onclick="setSite(\'' + s.id + '\')"><b>' + esc(s.name) + '</b>' + (on ? '<span>current</span>' : '') + '</button>';
+  }).join('') + '<div class="tm-pop-s" style="margin-top:8px">Stock, counts, usage, reorders and reports are kept separately per site. Move stock between sites with Transfers.</div>';
+}
+function toggleSitePop(e) {
+  if (e) e.stopPropagation();
+  if (!canSwitchSite()) return;
+  var c = document.getElementById('site-chip'); if (c) c.classList.toggle('open');
+}
+function closeSitePop() { var c = document.getElementById('site-chip'); if (c) c.classList.remove('open'); }
+document.addEventListener('click', function(e) { if (!e.target.closest || !e.target.closest('#site-chip')) closeSitePop(); });
+
+// Superuser settings: site names / delivery addresses, and which accounts stay on one site
+function renderSiteSettings() {
+  var box = document.getElementById('site-settings'); if (!box) return;
+  if (!multiSiteReady()) {
+    box.innerHTML = '<div style="font-size:12px;color:#92400e;background:#fef3c7;border-radius:8px;padding:8px 10px">Sites need a one-time database update: run <b>sites_transfers_setup.sql</b> in Supabase → SQL Editor, then reload. Until then everything stays Cabuyao.</div>';
+    return;
+  }
+  var accts = (db.accounts || []).filter(function(a) { return a && a.username && a.role !== 'superuser'; }).sort(function(a, b) { return a.username.localeCompare(b.username); });
+  box.innerHTML = SITES.map(function(s, i) {
+    return '<div style="display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;margin-bottom:6px"><b style="font-size:13px">' + esc(s.name) + '</b>'
+      + '<input type="text" value="' + esc(s.address || '') + '" placeholder="Delivery address (printed on this site\'s POs)" onchange="setSiteAddress(' + i + ',this.value)" style="font-size:12px"></div>';
+  }).join('')
+    + '<div style="font-size:12px;color:var(--muted);margin:10px 0 6px">Accounts that work in one site only (they can\'t switch). Leave "Any" for people who move between sites.</div>'
+    + '<div style="display:flex;flex-direction:column;gap:4px;max-height:220px;overflow-y:auto">' + accts.map(function(a) {
+      var cur = siteAccess[a.username.toLowerCase()] || '';
+      return '<label style="display:grid;grid-template-columns:1fr 140px;gap:8px;align-items:center;font-size:12px;margin:0"><span>' + esc(a.username) + ' <span style="color:var(--muted)">· ' + esc(a.role) + '</span></span>'
+        + '<select onchange="setSiteAccess(\'' + esc(a.username) + '\',this.value)" style="font-size:12px"><option value="">Any site</option>'
+        + SITES.map(function(s) { return '<option value="' + s.id + '"' + (cur === s.id ? ' selected' : '') + '>' + esc(s.name) + ' only</option>'; }).join('') + '</select></label>';
+    }).join('') + '</div>';
+}
+async function _saveSetting(key, value) {
+  if (!sb) return true;
+  await sb.from('settings').delete().eq('key', key);
+  var r = await sb.from('settings').insert([{ key: key, value: JSON.stringify(value) }]);
+  if (r && r.error) throw new Error(r.error.message);
+  return true;
+}
+async function setSiteAddress(i, v) {
+  if (currentRole !== 'superuser' || !SITES[i]) return;
+  var before = SITES[i].address; SITES[i].address = String(v || '').trim().slice(0, 300);
+  try { await _saveSetting(SITES_KEY, SITES); logAudit('Site address', SITES[i].name + ': ' + SITES[i].address); if (typeof toastMsg === 'function') toastMsg('Saved'); }
+  catch (e) { SITES[i].address = before; alert('Could not save: ' + e.message); renderSiteSettings(); }
+}
+async function setSiteAccess(username, site) {
+  if (currentRole !== 'superuser') return;
+  var k = String(username || '').toLowerCase(), before = siteAccess[k] || '';
+  if (site) siteAccess[k] = site; else delete siteAccess[k];
+  try { await _saveSetting(SITE_ACCESS_KEY, siteAccess); logAudit('Site access', username + ': ' + (site ? siteName(site) + ' only' : 'any site') + (before ? ' (was ' + siteName(before) + ' only)' : '')); if (typeof toastMsg === 'function') toastMsg('Saved'); }
+  catch (e) { if (before) siteAccess[k] = before; else delete siteAccess[k]; alert('Could not save: ' + e.message); renderSiteSettings(); }
+}
+function _siteApplySetting(key, value) {
+  try {
+    var v = JSON.parse(value);
+    if (key === SITES_KEY && Array.isArray(v) && v.length) {
+      SITES = v.filter(function(s) { return s && s.id; }).map(function(s) { return { id: String(s.id), name: String(s.name || s.id), address: String(s.address || '') }; });
+      if (!SITES.some(function(s) { return s.id === SITE_DEFAULT; })) SITES.unshift({ id: SITE_DEFAULT, name: 'Cabuyao', address: '' });
+    }
+    if (key === SITE_ACCESS_KEY && v && typeof v === 'object') { siteAccess = {}; Object.keys(v).forEach(function(k) { if (v[k]) siteAccess[k.toLowerCase()] = String(v[k]); }); }
+  } catch (e) {}
+}
+
+// Wipes that empty whole tables would also wipe the other site — blocked once a second site has stock
+function _msGuard(what) {
+  if (!_siteHasOthers()) return false;
+  alert(what + ' is turned off now that more than one site has items in SupplyBase — it would also erase the other site\'s data.');
+  return true;
+}
+
+// Realtime: keep RAW current and only let the current site's rows into `db`
+function _siteRealtimeAccept(table, ev, row, old) {
+  if (table === 'items') {
+    if (ev === 'DELETE') { RAW.items = RAW.items.filter(function(i) { return i.id !== old.id; }); delete RAW._byId[old.id]; return true; }
+    var ix = RAW.items.findIndex(function(i) { return i.id === row.id; });
+    if (ix >= 0) RAW.items[ix] = row; else RAW.items.push(row);
+    RAW._byId[row.id] = row;
+    return itemSite(row) === currentSite;
+  }
+  if (ev === 'DELETE') return true;
+  if (table === 'logs' || table === 'reorders') return siteOfItemId(row.itemId) === currentSite;
+  if (table === 'supply_requests') return reqSiteOf(row) === currentSite;
+  return true;
+}
+
+// ─── STOCK TRANSFERS (between sites) ─────────────────────────────────────────
+// Ship: stock leaves the source at its actual FIFO batch cost and the transfer
+// is "in transit". Receive (at the destination): the full shipped qty comes in
+// with those batch costs; anything damaged or missing on arrival is then logged
+// as damage at the destination. Cancel (source, while in transit): stock goes
+// back with its original batch costs. Transfer entries are stock adjustments
+// tagged ref "transfer:TR-…" — they move quantity but are never counted as
+// usage, cost or runway at either site (damage on arrival is a real cost).
+var TR = { list: [], filter: 'open', cart: [], loading: false, recvId: null };
+function isTransferLog(l) { return !!(l && l.type === 'adjust' && /^transfer:/.test(String(l.ref || ''))); }
+function canTransfer() { return multiSiteReady() && MS.colTransfers === true && (currentRole === 'superuser' || currentRole === 'user'); }
+function _trNameKey(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+function _trDate(iso) { return iso ? new Date(iso).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) : '—'; }
+function _trValue(t) { return (t.lines || []).reduce(function(s, l) { return s + (+l.value || 0); }, 0); }
+function _trStatusLabel(t) { return t.status === 'received' ? (t.lines || []).some(function(l) { return (l.damaged || 0) + (l.missing || 0) > 0; }) ? 'Received (with issues)' : 'Received' : t.status === 'cancelled' ? 'Cancelled' : 'In transit'; }
+
+async function loadTransfers() {
+  if (!sb || MS.colTransfers !== true) { TR.list = []; return; }
+  try {
+    var r = await sb.from('stock_transfers').select('*').order('createdAt', { ascending: false });
+    if (!r.error) TR.list = r.data || [];
+  } catch (e) {}
+}
+function _trNextNumber() {
+  var d = new Date(), ym = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'), re = new RegExp('^TR-' + ym + '-(\\d+)$'), max = 0;
+  TR.list.forEach(function(t) { var m = String(t.number || '').match(re); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+  return 'TR-' + ym + '-' + String(max + 1).padStart(3, '0');
+}
+// FIFO draw that also returns which batches were taken (so they can travel)
+function _trTakeLayers(item, qty) {
+  var L = getLayers(item), remaining = qty, used = [];
+  while (remaining > 0 && L.length) {
+    var layer = L[0], take = Math.min(layer.qty, remaining);
+    used.push({ qty: take, cost: layer.cost });
+    layer.qty -= take; remaining -= take;
+    if (layer.qty <= 0) L.shift();
+  }
+  if (remaining > 0) used.push({ qty: remaining, cost: used.length ? used[used.length - 1].cost : (item.cost || 0) });
+  return used;
+}
+function _trLayersValue(used) { return Math.round(used.reduce(function(s, u) { return s + u.qty * u.cost; }, 0) * 100) / 100; }
+function _trLayersText(used) { return used.map(function(u) { return fmtInt(u.qty) + ' @ ₱' + fmt(u.cost); }).join(' + '); }
+
+// ── List screen ─────────────────────────────────────────────────────────────
+function setTransferFilter(f) { TR.filter = f; renderTransfers(); }
+async function renderTransfers(refetch) {
+  var body = document.getElementById('tr-body'); if (!body) return;
+  var note = document.getElementById('tr-note');
+  if (!multiSiteReady() || MS.colTransfers !== true) {
+    note.innerHTML = '<div style="font-size:13px;color:#92400e;background:#fef3c7;border-radius:8px;padding:10px 12px">Transfers need a one-time database update: a superuser runs <b>sites_transfers_setup.sql</b> in Supabase → SQL Editor, then reloads SupplyBase.</div>';
+    body.innerHTML = ''; return;
+  }
+  note.innerHTML = '';
+  if (refetch) { await loadTransfers(); }
+  var here = currentSite;
+  var mine = TR.list.filter(function(t) { return t.fromSite === here || t.toSite === here; });
+  var cnt = { open: 0, received: 0, all: mine.length };
+  mine.forEach(function(t) { if (t.status === 'in_transit') cnt.open++; else if (t.status === 'received') cnt.received++; });
+  ['open', 'received', 'all'].forEach(function(k) { var c = document.getElementById('tr-c-' + k); if (c) c.textContent = cnt[k] || ''; });
+  document.querySelectorAll('#tab-transfers .ro-seg button').forEach(function(b) { b.classList.toggle('on', b.dataset.f === TR.filter); });
+  var rows = mine.filter(function(t) { return TR.filter === 'all' || (TR.filter === 'open' ? t.status === 'in_transit' : t.status === 'received'); });
+  var nb = document.getElementById('btn-new-transfer'); if (nb) nb.style.display = canTransfer() ? '' : 'none';
+  body.innerHTML = rows.length ? rows.map(function(t) {
+    var incoming = t.toSite === here, tone = t.status === 'received' ? 'ok' : t.status === 'cancelled' ? 'danger' : 'warn';
+    var act = t.status === 'in_transit' && incoming && canTransfer() ? '<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openReceiveTransfer(\'' + t.id + '\')">Receive</button>' : '';
+    return '<tr style="cursor:pointer" onclick="openTransferDetail(\'' + t.id + '\')"><td style="white-space:nowrap"><b>' + esc(t.number) + '</b></td>'
+      + '<td>' + esc(siteName(t.fromSite)) + ' → ' + esc(siteName(t.toSite)) + ' <span class="badge" style="font-size:10px">' + (incoming ? 'incoming' : 'outgoing') + '</span></td>'
+      + '<td>' + (t.lines || []).length + '</td><td>' + fmtPHP(Math.round(_trValue(t) * 100) / 100) + '</td>'
+      + '<td style="white-space:nowrap">' + _trDate(t.createdAt) + '</td>'
+      + '<td><span class="badge badge-' + tone + '">' + esc(_trStatusLabel(t)) + '</span></td><td>' + act + '</td></tr>';
+  }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px">' + (TR.filter === 'open' ? 'Nothing in transit.' : 'No transfers yet.') + '</td></tr>';
+}
+
+// ── New transfer ────────────────────────────────────────────────────────────
+function _trModal(id, maxw) {
+  var bg = document.getElementById(id);
+  if (!bg) {
+    bg = document.createElement('div'); bg.id = id; bg.className = 'modal-bg';
+    bg.innerHTML = '<div class="modal" style="max-width:' + (maxw || 720) + 'px"><div class="mo-grab"></div><div id="' + id + '-body"></div></div>';
+    bg.addEventListener('click', function(e) { if (e.target === bg) closeModal(id); });
+    document.body.appendChild(bg);
+  }
+  return document.getElementById(id + '-body');
+}
+function openNewTransfer() {
+  if (!canTransfer()) return;
+  var others = SITES.filter(function(s) { return s.id !== currentSite; });
+  if (!others.length) { alert('Add another site first.'); return; }
+  TR.cart = [];
+  var b = _trModal('tr-new-modal', 760);
+  b.innerHTML = '<h2>New transfer from ' + esc(siteName(currentSite)) + '</h2>'
+    + '<div class="form-grid"><div class="form-group"><label>Send to *</label><select id="tr-to">' + others.map(function(s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('') + '</select></div>'
+    + '<div class="form-group"><label>Notes</label><input id="tr-notes" placeholder="e.g. Cebu opening stock, truck plate, DR #"></div>'
+    + '<div class="form-group full"><label>Add item</label><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:200px;position:relative">'
+    + '<input id="tr-search" placeholder="Search item…" autocomplete="off" oninput="trFilterItems()" onfocus="trFilterItems()" onblur="setTimeout(function(){var d=document.getElementById(\'tr-dd\');if(d)d.style.display=\'none\'},180)">'
+    + '<input type="hidden" id="tr-item"><div id="tr-dd" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;max-height:220px;overflow-y:auto;z-index:200;box-shadow:0 4px 16px rgba(0,0,0,.12)"></div></div>'
+    + '<input id="tr-qty" type="number" min="1" step="1" placeholder="Qty" style="width:110px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();trAddLine();}">'
+    + '<button type="button" class="btn btn-secondary" onclick="trAddLine()">+ Add</button></div>'
+    + '<div id="tr-msg" role="alert" style="display:none;margin-top:6px;padding:7px 10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12px"></div>'
+    + '<div id="tr-lines" style="margin-top:8px"></div></div></div>'
+    + '<div style="font-size:12px;color:var(--muted);margin-top:4px">Shipping takes the stock out of ' + esc(siteName(currentSite)) + ' now (at its batch cost) and shows it as in transit. It is not counted as usage or cost. The receiving site confirms what arrived.</div>'
+    + '<div class="modal-actions"><button class="btn btn-secondary" onclick="closeModal(\'tr-new-modal\')">Cancel</button><button class="btn btn-primary" id="tr-ship-btn" onclick="shipTransfer()">Ship transfer</button></div>';
+  trRenderCart();
+  openModal('tr-new-modal');
+}
+function trFilterItems() {
+  var q = (document.getElementById('tr-search').value || '').toLowerCase().trim(), dd = document.getElementById('tr-dd');
+  if (!q) { dd.style.display = 'none'; return; }
+  var list = catalogItemsForSearch().filter(function(i) { return i.name.toLowerCase().indexOf(q) !== -1 || (i.sku && String(i.sku).toLowerCase().indexOf(q) !== -1); }).slice(0, 30);
+  dd.innerHTML = list.length ? list.map(function(i) {
+    return '<div onmousedown="event.preventDefault()" onclick="trPick(\'' + i.id + '\')" style="padding:8px 12px;cursor:pointer;font-size:13px;display:flex;gap:8px;border-bottom:1px solid var(--border)" onmouseover="this.style.background=\'var(--surface2)\'" onmouseout="this.style.background=\'\'">'
+      + '<span style="flex:1">' + esc(i.name) + '</span><span style="color:var(--muted);font-size:11px">' + fmtInt(i.qty || 0) + ' ' + esc(i.unit || '') + ' on hand</span></div>';
+  }).join('') : '<div style="padding:9px 12px;color:var(--muted);font-size:13px">No items found</div>';
+  dd.style.display = 'block';
+}
+function trPick(id) { var it = db.items.find(function(i) { return i.id === id; }); if (!it) return; document.getElementById('tr-item').value = id; document.getElementById('tr-search').value = it.name; document.getElementById('tr-dd').style.display = 'none'; document.getElementById('tr-qty').focus(); }
+function _trMsg(t) { var el = document.getElementById('tr-msg'); if (el) { el.textContent = t || ''; el.style.display = t ? '' : 'none'; } }
+function trAddLine() {
+  _trMsg('');
+  var id = document.getElementById('tr-item').value;
+  if (!id) {
+    var q = _trNameKey(document.getElementById('tr-search').value);
+    var hits = catalogItemsForSearch().filter(function(i) { return q && (_trNameKey(i.name) === q || i.name.toLowerCase().indexOf(q) !== -1); });
+    var exact = hits.filter(function(i) { return _trNameKey(i.name) === q; });
+    if (exact.length === 1 || hits.length === 1) id = (exact[0] || hits[0]).id;
+  }
+  var it = db.items.find(function(i) { return i.id === id; });
+  if (!it) { _trMsg('Search for the item and pick it from the list.'); return; }
+  var qty = parseFloat(document.getElementById('tr-qty').value);
+  if (!(qty > 0)) { _trMsg('Enter the quantity to send.'); return; }
+  var inCart = TR.cart.filter(function(c) { return c.itemId === id; }).reduce(function(s, c) { return s + c.qty; }, 0);
+  if (qty + inCart > (it.qty || 0)) { _trMsg('Only ' + fmtInt(it.qty || 0) + ' ' + (it.unit || '') + ' of ' + it.name + ' on hand' + (inCart ? ' (' + fmtInt(inCart) + ' already on this transfer)' : '') + '.'); return; }
+  var ex = TR.cart.find(function(c) { return c.itemId === id; });
+  if (ex) ex.qty += qty; else TR.cart.push({ itemId: id, qty: qty });
+  document.getElementById('tr-item').value = ''; document.getElementById('tr-search').value = ''; document.getElementById('tr-qty').value = '';
+  trRenderCart();
+  document.getElementById('tr-search').focus();
+}
+function trRemoveLine(i) { TR.cart.splice(i, 1); trRenderCart(); }
+function trRenderCart() {
+  var box = document.getElementById('tr-lines'); if (!box) return;
+  if (!TR.cart.length) { box.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:8px;background:var(--surface2);border-radius:8px">No items yet — search above and click Add.</div>'; return; }
+  var tot = 0;
+  box.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Item</th><th style="text-align:right">Send</th><th style="text-align:right">On hand after</th><th style="text-align:right">Est. value</th><th></th></tr></thead><tbody>'
+    + TR.cart.map(function(c, i) {
+      var it = db.items.find(function(x) { return x.id === c.itemId; }) || {};
+      var v = c.qty * (currentUnitCost(it) || it.cost || 0); tot += v;
+      return '<tr><td>' + esc(it.name || '') + '</td><td style="text-align:right">' + fmtInt(c.qty) + ' ' + esc(_plural(it.unit || '', c.qty)) + '</td><td style="text-align:right">' + fmtInt((it.qty || 0) - c.qty) + '</td><td style="text-align:right">' + fmtPHP(Math.round(v * 100) / 100) + '</td>'
+        + '<td><button class="btn btn-secondary btn-sm" onclick="trRemoveLine(' + i + ')" aria-label="Remove">✕</button></td></tr>';
+    }).join('') + '</tbody></table></div><div style="text-align:right;font-size:13px;margin-top:6px">Estimated value <b>' + fmtPHP(Math.round(tot * 100) / 100) + '</b> · ' + TR.cart.length + ' line' + (TR.cart.length === 1 ? '' : 's') + '</div>';
+}
+
+async function _trDestItems(toSite) {
+  var r = await sb.from('items').select('*').eq('site', toSite);
+  if (r.error) throw new Error('Could not read ' + siteName(toSite) + ' items: ' + r.error.message);
+  return r.data || [];
+}
+async function shipTransfer() {
+  if (!canTransfer() || !TR.cart.length) { _trMsg(TR.cart.length ? '' : 'Add at least one item.'); return; }
+  if (checkStocktakeLock('use')) return;
+  var toSite = document.getElementById('tr-to').value, notes = document.getElementById('tr-notes').value.trim();
+  if (!toSite || toSite === currentSite) { _trMsg('Pick where it is going.'); return; }
+  var btn = document.getElementById('tr-ship-btn'); btn.disabled = true; btn.textContent = 'Shipping…';
+  try {
+    // Fresh quantities first — another device may have used some stock meanwhile
+    for (var i = 0; i < TR.cart.length; i++) {
+      var c = TR.cart[i], it = db.items.find(function(x) { return x.id === c.itemId; });
+      var f = await sb.from('items').select('qty,costLayers').eq('id', c.itemId).single();
+      if (f.data) { it.qty = f.data.qty; if (Array.isArray(f.data.costLayers)) it.costLayers = f.data.costLayers; }
+      if (c.qty > (it.qty || 0)) throw new Error('Only ' + fmtInt(it.qty || 0) + ' ' + (it.unit || '') + ' of ' + it.name + ' left now. Lower the quantity.');
+    }
+    await loadTransfers();
+    // Matching items at the destination (created there with 0 stock if new)
+    var dest = await _trDestItems(toSite), byName = {};
+    dest.forEach(function(d) { byName[_trNameKey(d.name)] = d; });
+    var maxSeq = RAW.items.concat(dest).reduce(function(m, x) { return Math.max(m, x.seq || 0); }, 0);
+    var now = new Date().toISOString(), by = (currentUser && currentUser.username) || '';
+    var number = _trNextNumber(), tid = uid();
+    var lines = [], logs = [], newItems = [];
+    TR.cart.forEach(function(c) {
+      var it = db.items.find(function(x) { return x.id === c.itemId; });
+      var twin = byName[_trNameKey(it.name)];
+      if (!twin) {
+        twin = { id: uid(), seq: ++maxSeq, name: it.name, category: it.category || '', location: '', qty: 0, unit: it.unit || '', minQty: 0, reorderQty: 0,
+          cost: it.cost || 0, supplier: it.supplier || '', sku: it.sku || '', notes: '', costLayers: [], maxRef: 0, site: toSite, createdAt: now, updatedAt: now };
+        byName[_trNameKey(it.name)] = twin; newItems.push(twin);
+      }
+      var used = _trTakeLayers(it, c.qty);
+      it.qty = (it.qty || 0) - c.qty; it.updatedAt = now; syncItemCost(it);
+      var value = _trLayersValue(used);
+      lines.push({ fromItemId: it.id, toItemId: twin.id, name: it.name, unit: it.unit || '', qty: c.qty, layers: used, value: value });
+      logs.push({ id: uid(), itemId: it.id, type: 'adjust', qty: c.qty, absQty: it.qty, variance: -c.qty, varianceReason: 'Transfer to ' + siteName(toSite),
+        by: by, date: now, notes: number + ' to ' + siteName(toSite) + (notes ? ' — ' + notes : ''), ref: 'transfer:' + number, costAmount: value, costDetail: _trLayersText(used) });
+    });
+    var rec = { id: tid, number: number, fromSite: currentSite, toSite: toSite, status: 'in_transit', lines: lines, notes: notes || null, createdBy: by, createdAt: now };
+    // The transfer record first: if it can't be saved, no stock has moved
+    var ins = await sb.from('stock_transfers').insert([rec]);
+    if (ins.error) throw new Error('Could not save the transfer: ' + ins.error.message);
+    if (newItems.length) {
+      var ni = await sb.from('items').insert(newItems);
+      if (ni.error) console.warn('Destination items not created:', ni.error.message);
+      newItems.forEach(function(x) { RAW.items.push(x); RAW._byId[x.id] = x; });
+    }
+    for (var j = 0; j < TR.cart.length; j++) { var it2 = db.items.find(function(x) { return x.id === TR.cart[j].itemId; }); await sbUpdateItem(it2); }
+    logs.forEach(function(l) { db.logs.push(l); });
+    await sbInsertLogs(logs);
+    TR.list.unshift(rec);
+    logAudit('Transfer shipped', number + ' → ' + siteName(toSite) + ' · ' + lines.length + ' line(s) · ' + fmtPHP(_trValue(rec)));
+    closeModal('tr-new-modal');
+    updateSummary(); renderInventory(); renderLogs(); renderTransfers();
+    toastMsg(number + ' shipped to ' + siteName(toSite));
+    openTransferDetail(tid);
+  } catch (e) {
+    _trMsg(e.message || String(e));
+  } finally { btn.disabled = false; btn.textContent = 'Ship transfer'; }
+}
+
+// ── Detail / slip ───────────────────────────────────────────────────────────
+function openTransferDetail(id) {
+  var t = TR.list.find(function(x) { return x.id === id; }); if (!t) return;
+  var b = _trModal('tr-detail-modal', 780), here = currentSite;
+  var recvd = t.status === 'received';
+  b.innerHTML = '<h2 style="margin-bottom:4px">' + esc(t.number) + '</h2>'
+    + '<div style="font-size:13px;color:var(--muted);margin-bottom:12px">' + esc(siteName(t.fromSite)) + ' → ' + esc(siteName(t.toSite)) + ' · ' + esc(_trStatusLabel(t)) + ' · shipped ' + _trDate(t.createdAt) + ' by ' + esc(t.createdBy || '—')
+    + (recvd ? ' · received ' + _trDate(t.receivedAt) + ' by ' + esc(t.receivedBy || '—') : '') + (t.status === 'cancelled' ? ' · cancelled ' + _trDate(t.cancelledAt) + ' by ' + esc(t.cancelledBy || '—') + (t.cancelReason ? ' (' + esc(t.cancelReason) + ')' : '') : '') + '</div>'
+    + (t.notes ? '<div style="font-size:13px;margin-bottom:10px">Notes: ' + esc(t.notes) + '</div>' : '')
+    + '<div class="table-wrap"><table><thead><tr><th>Item</th><th style="text-align:right">Sent</th>' + (recvd ? '<th style="text-align:right">Good</th><th style="text-align:right">Damaged</th><th style="text-align:right">Missing</th>' : '') + '<th style="text-align:right">Value</th><th>Batch cost</th></tr></thead><tbody>'
+    + (t.lines || []).map(function(l) {
+      return '<tr><td>' + esc(l.name) + '</td><td style="text-align:right">' + fmtInt(l.qty) + ' ' + esc(_plural(l.unit || '', l.qty)) + '</td>'
+        + (recvd ? '<td style="text-align:right">' + fmtInt(l.received || 0) + '</td><td style="text-align:right;color:' + (l.damaged ? 'var(--danger)' : 'inherit') + '">' + fmtInt(l.damaged || 0) + '</td><td style="text-align:right;color:' + (l.missing ? 'var(--danger)' : 'inherit') + '">' + fmtInt(l.missing || 0) + '</td>' : '')
+        + '<td style="text-align:right">' + fmtPHP(l.value || 0) + '</td><td style="font-size:11px;color:var(--muted)">' + esc(_trLayersText(l.layers || [])) + '</td></tr>';
+    }).join('') + '</tbody></table></div>'
+    + '<div style="text-align:right;font-size:13px;margin-top:6px">Total value <b>' + fmtPHP(Math.round(_trValue(t) * 100) / 100) + '</b></div>'
+    + (t.receiveNotes ? '<div style="font-size:13px;margin-top:8px">Receiving notes: ' + esc(t.receiveNotes) + '</div>' : '')
+    + '<div id="trc-box" style="display:none;margin-top:12px;padding:10px 12px;border-radius:8px;background:#fef2f2"><label style="font-size:12px;font-weight:600">Reason for cancelling (stock goes back to ' + esc(siteName(t.fromSite)) + ')</label><input id="trc-reason" placeholder="e.g. truck cancelled, wrong items"><div id="trc-msg" style="display:none;color:#991b1b;font-size:12px;margin-top:4px"></div></div>'
+    + '<div class="modal-actions">'
+    + (t.status === 'in_transit' && t.fromSite === here && canTransfer() ? '<button class="btn btn-danger" onclick="cancelTransfer(\'' + t.id + '\')">Cancel transfer</button>' : '')
+    + '<button class="btn btn-secondary" onclick="printTransferSlip(\'' + t.id + '\')">Print slip</button>'
+    + (t.status === 'in_transit' && t.toSite === here && canTransfer() ? '<button class="btn btn-primary" onclick="openReceiveTransfer(\'' + t.id + '\')">Receive</button>' : '')
+    + '<button class="btn btn-secondary" onclick="closeModal(\'tr-detail-modal\')">Close</button></div>';
+  openModal('tr-detail-modal');
+}
+function printTransferSlip(id) {
+  var t = TR.list.find(function(x) { return x.id === id; }); if (!t) return;
+  var qr = '';
+  try { if (typeof qrcode !== 'undefined') { var q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '#transfer=' + encodeURIComponent(t.number)); q.make(); qr = q.createSvgTag({ cellSize: 3, margin: 0, scalable: true }); } } catch (e) {}
+  var w = window.open('', '_blank');
+  if (!w) { alert('Allow pop-ups to print the transfer slip.'); return; }
+  var to = siteRec(t.toSite), fr = siteRec(t.fromSite);
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(t.number) + '</title><style>body{font-family:Arial,Helvetica,sans-serif;margin:28px;color:#111;font-size:13px}h1{font-size:22px;margin:0}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#f2f2f2}.r{text-align:right}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}.qr svg{width:110px;height:110px}.sig{display:flex;gap:30px;margin-top:40px}.sig div{flex:1;border-top:1px solid #111;padding-top:4px;font-size:12px}</style></head><body>'
+    + '<div class="top"><div><h1>Stock Transfer Slip</h1><div style="font-size:16px;margin-top:4px"><b>' + esc(t.number) + '</b></div>'
+    + '<div style="margin-top:10px"><b>From:</b> Locad ' + esc(fr.name) + (fr.address ? ' — ' + esc(fr.address) : '') + '<br><b>To:</b> Locad ' + esc(to.name) + (to.address ? ' — ' + esc(to.address) : '') + '<br><b>Shipped:</b> ' + _trDate(t.createdAt) + ' by ' + esc(t.createdBy || '') + (t.notes ? '<br><b>Notes:</b> ' + esc(t.notes) : '') + '</div></div>'
+    + '<div class="qr">' + qr + '<div style="font-size:10px;text-align:center">Scan to receive</div></div></div>'
+    + '<table><thead><tr><th>#</th><th>Item</th><th class="r">Qty sent</th><th>Unit</th><th class="r">Qty received</th><th>Remarks</th></tr></thead><tbody>'
+    + (t.lines || []).map(function(l, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(l.name) + '</td><td class="r">' + fmtInt(l.qty) + '</td><td>' + esc(l.unit || '') + '</td><td></td><td></td></tr>'; }).join('')
+    + '</tbody></table><div class="sig"><div>Released by (' + esc(fr.name) + ')</div><div>Delivered by</div><div>Received by (' + esc(to.name) + ')</div></div>'
+    + '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>');
+  w.document.close();
+}
+
+// ── Receive at the destination ──────────────────────────────────────────────
+function openReceiveTransfer(id) {
+  var t = TR.list.find(function(x) { return x.id === id; });
+  if (!t || t.status !== 'in_transit' || t.toSite !== currentSite || !canTransfer()) return;
+  TR.recvId = id;
+  closeModal('tr-detail-modal');
+  var b = _trModal('tr-recv-modal', 760);
+  b.innerHTML = '<h2 style="margin-bottom:4px">Receive ' + esc(t.number) + '</h2><div style="font-size:13px;color:var(--muted);margin-bottom:12px">From ' + esc(siteName(t.fromSite)) + ' · shipped ' + _trDate(t.createdAt) + '. Count what arrived. Anything not good is recorded as damaged or missing.</div>'
+    + '<div class="table-wrap"><table><thead><tr><th>Item</th><th style="text-align:right">Sent</th><th style="width:110px">Good</th><th style="width:110px">Damaged</th><th style="text-align:right">Missing</th></tr></thead><tbody>'
+    + (t.lines || []).map(function(l, i) {
+      return '<tr><td>' + esc(l.name) + ' <span style="color:var(--muted);font-size:11px">' + esc(l.unit || '') + '</span></td><td style="text-align:right">' + fmtInt(l.qty) + '</td>'
+        + '<td><input type="number" min="0" step="1" id="trr-g-' + i + '" value="' + l.qty + '" oninput="trRecvCalc()" style="width:100%"></td>'
+        + '<td><input type="number" min="0" step="1" id="trr-d-' + i + '" value="0" oninput="trRecvCalc()" style="width:100%"></td>'
+        + '<td style="text-align:right" id="trr-m-' + i + '">0</td></tr>';
+    }).join('') + '</tbody></table></div>'
+    + '<div class="form-group" style="margin-top:10px"><label>Notes</label><input id="trr-notes" placeholder="e.g. 2 rolls crushed, box 3 missing"></div>'
+    + '<div id="trr-msg" role="alert" style="display:none;margin-top:6px;padding:7px 10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12px"></div>'
+    + '<div class="modal-actions"><button class="btn btn-secondary" onclick="closeModal(\'tr-recv-modal\')">Cancel</button><button class="btn btn-primary" id="trr-btn" onclick="receiveTransfer()">Confirm receipt</button></div>';
+  openModal('tr-recv-modal');
+}
+function _trRecvRead(t) {
+  var bad = '', out = (t.lines || []).map(function(l, i) {
+    var g = parseFloat(document.getElementById('trr-g-' + i).value), d = parseFloat(document.getElementById('trr-d-' + i).value);
+    g = isNaN(g) ? 0 : g; d = isNaN(d) ? 0 : d;
+    if (g < 0 || d < 0) bad = 'Quantities can\'t be negative.';
+    else if (g + d > l.qty) bad = l.name + ': good + damaged is more than the ' + fmtInt(l.qty) + ' sent. Extra stock found should be added with a count.';
+    return { good: g, damaged: d, missing: Math.max(0, l.qty - g - d) };
+  });
+  return { rows: out, error: bad };
+}
+function trRecvCalc() {
+  var t = TR.list.find(function(x) { return x.id === TR.recvId; }); if (!t) return;
+  var r = _trRecvRead(t);
+  r.rows.forEach(function(x, i) { var c = document.getElementById('trr-m-' + i); if (c) { c.textContent = fmtInt(x.missing); c.style.color = x.missing ? 'var(--danger)' : ''; } });
+  var m = document.getElementById('trr-msg'); m.textContent = r.error; m.style.display = r.error ? '' : 'none';
+}
+async function receiveTransfer() {
+  var t = TR.list.find(function(x) { return x.id === TR.recvId; });
+  if (!t || t.status !== 'in_transit' || t.toSite !== currentSite) return;
+  if (checkStocktakeLock('use')) return;
+  var r = _trRecvRead(t), m = document.getElementById('trr-msg');
+  if (r.error) { m.textContent = r.error; m.style.display = ''; return; }
+  var btn = document.getElementById('trr-btn'); btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    // Someone else may have received it already
+    var fresh = await sb.from('stock_transfers').select('status').eq('id', t.id).single();
+    if (fresh.data && fresh.data.status !== 'in_transit') throw new Error('This transfer was already ' + fresh.data.status.replace('_', ' ') + ' on another device. Refresh.');
+    var now = new Date().toISOString(), by = (currentUser && currentUser.username) || '', logs = [], touched = [], notes = document.getElementById('trr-notes').value.trim();
+    var lines = JSON.parse(JSON.stringify(t.lines || []));
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i], x = r.rows[i];
+      var it = db.items.find(function(z) { return z.id === l.toItemId; }) || db.items.find(function(z) { return _trNameKey(z.name) === _trNameKey(l.name); });
+      if (!it) {
+        it = { id: l.toItemId || uid(), seq: RAW.items.reduce(function(mx, z) { return Math.max(mx, z.seq || 0); }, 0) + 1, name: l.name, category: '', location: '', qty: 0, unit: l.unit || '', minQty: 0, reorderQty: 0, cost: 0, supplier: '', sku: '', notes: '', costLayers: [], maxRef: 0, site: currentSite, createdAt: now, updatedAt: now };
+        var ci = await sb.from('items').insert([it]); if (ci.error) throw new Error('Could not create ' + l.name + ' here: ' + ci.error.message);
+        db.items.push(it); RAW.items.push(it); RAW._byId[it.id] = it;
+      } else {
+        var f = await sb.from('items').select('qty,costLayers').eq('id', it.id).single();
+        if (f.data) { it.qty = f.data.qty; if (Array.isArray(f.data.costLayers)) it.costLayers = f.data.costLayers; }
+      }
+      (l.layers || [{ qty: l.qty, cost: l.qty ? l.value / l.qty : 0 }]).forEach(function(u) { addLayer(it, u.qty, u.cost); });
+      it.qty = (it.qty || 0) + l.qty; it.updatedAt = now;
+      logs.push({ id: uid(), itemId: it.id, type: 'adjust', qty: l.qty, absQty: it.qty, variance: l.qty, varianceReason: 'Transfer from ' + siteName(t.fromSite),
+        by: by, date: now, notes: t.number + ' from ' + siteName(t.fromSite), ref: 'transfer:' + t.number, costAmount: l.value, costDetail: _trLayersText(l.layers || []) });
+      var lost = x.damaged + x.missing;
+      if (lost > 0) {
+        var det = describeConsumption(it, lost), amt = consumeLayers(it, lost);
+        it.qty -= lost;
+        logs.push({ id: uid(), itemId: it.id, type: 'damage', qty: lost, absQty: it.qty, by: by, date: now, ref: 'transfer:' + t.number,
+          notes: t.number + ': ' + [x.damaged ? fmtInt(x.damaged) + ' damaged on arrival' : '', x.missing ? fmtInt(x.missing) + ' missing from shipment' : ''].filter(Boolean).join(', ') + (notes ? ' — ' + notes : ''),
+          costAmount: amt, costDetail: det });
+      }
+      syncItemCost(it);
+      l.received = x.good; l.damaged = x.damaged; l.missing = x.missing; l.toItemId = it.id;
+      touched.push(it);
+    }
+    var upd = { status: 'received', lines: lines, receivedBy: by, receivedAt: now, receiveNotes: notes || null };
+    var u = await sb.from('stock_transfers').update(upd).eq('id', t.id).eq('status', 'in_transit');
+    if (u.error) throw new Error('Could not save the receipt: ' + u.error.message);
+    for (var k = 0; k < touched.length; k++) { await sbUpdateItem(touched[k]); if (typeof updateMaxRef === 'function') updateMaxRef(touched[k], touched[k].qty); }
+    logs.forEach(function(lg) { db.logs.push(lg); });
+    await sbInsertLogs(logs);
+    Object.assign(t, upd);
+    var issues = lines.reduce(function(s, l) { return s + (l.damaged || 0) + (l.missing || 0); }, 0);
+    logAudit('Transfer received', t.number + ' from ' + siteName(t.fromSite) + (issues ? ' · ' + fmtInt(issues) + ' damaged/missing' : ''));
+    closeModal('tr-recv-modal');
+    updateSummary(); renderInventory(); renderLogs(); renderTransfers();
+    toastMsg(t.number + ' received' + (issues ? ' · ' + fmtInt(issues) + ' damaged/missing logged' : ''));
+  } catch (e) { m.textContent = e.message || String(e); m.style.display = ''; }
+  finally { btn.disabled = false; btn.textContent = 'Confirm receipt'; }
+}
+
+// ── Cancel (source site, while in transit) ──────────────────────────────────
+function cancelTransfer(id) {
+  var t = TR.list.find(function(x) { return x.id === id; });
+  if (!t || t.status !== 'in_transit' || t.fromSite !== currentSite || !canTransfer()) return;
+  var box = document.getElementById('trc-box');
+  if (box && box.style.display === 'none') { box.style.display = ''; document.getElementById('trc-reason').focus(); return; } // first click shows the reason box
+  var reason = ((document.getElementById('trc-reason') || {}).value || '').trim();
+  var cm = document.getElementById('trc-msg');
+  if (!reason) { if (cm) { cm.textContent = 'Enter a reason, then click Cancel transfer again.'; cm.style.display = ''; } return; }
+  (async function() {
+    try {
+      var fresh = await sb.from('stock_transfers').select('status').eq('id', t.id).single();
+      if (fresh.data && fresh.data.status !== 'in_transit') throw new Error('This transfer was already ' + fresh.data.status.replace('_', ' ') + '. Refresh.');
+      var now = new Date().toISOString(), by = (currentUser && currentUser.username) || '', logs = [], touched = [];
+      for (var i = 0; i < (t.lines || []).length; i++) {
+        var l = t.lines[i], it = db.items.find(function(z) { return z.id === l.fromItemId; });
+        if (!it) continue;
+        var f = await sb.from('items').select('qty,costLayers').eq('id', it.id).single();
+        if (f.data) { it.qty = f.data.qty; if (Array.isArray(f.data.costLayers)) it.costLayers = f.data.costLayers; }
+        var L = getLayers(it); (l.layers || []).slice().reverse().forEach(function(u) { L.unshift({ qty: u.qty, cost: u.cost, date: t.createdAt }); }); // back at the front, oldest first
+        it.qty = (it.qty || 0) + l.qty; it.updatedAt = now; syncItemCost(it);
+        logs.push({ id: uid(), itemId: it.id, type: 'adjust', qty: l.qty, absQty: it.qty, variance: l.qty, varianceReason: 'Transfer cancelled', by: by, date: now,
+          notes: t.number + ' cancelled — ' + reason, ref: 'transfer:' + t.number, costAmount: l.value, costDetail: _trLayersText(l.layers || []) });
+        touched.push(it);
+      }
+      var upd = { status: 'cancelled', cancelledBy: by, cancelledAt: now, cancelReason: reason };
+      var u = await sb.from('stock_transfers').update(upd).eq('id', t.id).eq('status', 'in_transit');
+      if (u.error) throw new Error(u.error.message);
+      for (var k = 0; k < touched.length; k++) await sbUpdateItem(touched[k]);
+      logs.forEach(function(lg) { db.logs.push(lg); });
+      await sbInsertLogs(logs);
+      Object.assign(t, upd);
+      logAudit('Transfer cancelled', t.number + ' — ' + reason);
+      closeModal('tr-detail-modal');
+      updateSummary(); renderInventory(); renderLogs(); renderTransfers();
+      toastMsg(t.number + ' cancelled — stock returned');
+    } catch (e) { if (cm) { cm.textContent = 'Could not cancel: ' + (e.message || e); cm.style.display = ''; } }
+  })();
+}
+// Requests are narrowed to the current site after every load; the role/UI pass
+// also settles which site this account works in and shows the Transfers menu.
+(function() {
+  var _origLoadRequests = loadRequests;
+  loadRequests = async function() { var r = await _origLoadRequests.apply(this, arguments); _siteScopeReqs(); return r; };
+  var _origApplyRoleUI = applyRoleUI;
+  applyRoleUI = function() {
+    var r = _origApplyRoleUI.apply(this, arguments);
+    _siteAfterRole();
+    var nt = document.getElementById('nav-transfers'); if (nt) nt.style.display = canTransfer() ? '' : 'none';
+    if (!_trHashDone) { _trHashDone = true; setTimeout(_trOpenFromHash, 600); }
+    return r;
+  };
+})();
+var _trHashDone = false;
+// A slip's QR opens SupplyBase at #transfer=TR-…
+function _trOpenFromHash() {
+  var m = (location.hash || '').match(/transfer=([A-Z0-9-]+)/i); if (!m) return;
+  var t = TR.list.find(function(x) { return x.number === decodeURIComponent(m[1]); }); if (!t) return;
+  if (t.toSite !== currentSite && canSwitchSite()) { setSite(t.toSite); }
+  switchTab('transfers');
+  setTimeout(function() { if (t.status === 'in_transit' && t.toSite === currentSite) openReceiveTransfer(t.id); else openTransferDetail(t.id); }, 300);
 }
 
 
@@ -4028,8 +4676,11 @@ async function refreshData() {
     if (r4.data) db.accounts = r4.data;
     if (r5.data) db.reconciliations = r5.data; // graceful — table may not exist yet
     if (r6.data) db.purchaseOrders  = r6.data; // graceful — table may not exist yet
+    _siteCapture();
     await loadRequests();
     await loadInvoices();
+    await loadTransfers();
+    if (document.getElementById('tab-transfers') && document.getElementById('tab-transfers').classList.contains('active')) renderTransfers();
     updateSummary();
     renderInventory(); renderLogs(); renderReorder(); renderRequests(); updateRequestBadge();
   } catch(e) { console.error('Refresh failed:', e); }
@@ -7498,6 +8149,7 @@ async function loadGlobalSettings() {
       try { assetsAccess = _normaliseAssetsAccess(JSON.parse(settingsMap[ASSETS_ACCESS_KEY])); } catch(e) {}
       if (currentRole) applyAssetsAccess();
     }
+    [SITES_KEY, SITE_ACCESS_KEY].forEach(function(k) { if (settingsMap[k] !== undefined) _siteApplySetting(k, settingsMap[k]); });
     if (settingsMap[SLACK_ITEMS_KEY] !== undefined) {
       try { slackItems = _normaliseSlackItems(JSON.parse(settingsMap[SLACK_ITEMS_KEY])); } catch(e) {}
     }
@@ -7644,6 +8296,11 @@ function startRealtime() {
           if (currentRole) applyAssetsAccess();
           renderAssetAccessSettings();
         }
+        if (row.key === SITES_KEY || row.key === SITE_ACCESS_KEY) {
+          _siteApplySetting(row.key, row.value);
+          renderSiteSettings(); renderSiteChip();
+          if (row.key === SITE_ACCESS_KEY && currentUser) _siteAfterRole();
+        }
         if (row.key === SLACK_ITEMS_KEY) {
           try { slackItems = _normaliseSlackItems(JSON.parse(row.value)); } catch(e) {}
           renderSlackItemsSettings();
@@ -7781,6 +8438,7 @@ function handleRealtimeChange(table, payload) {
   var ev  = payload.eventType; // INSERT, UPDATE, DELETE
   var row = payload.new || {};
   var old = payload.old || {};
+  if (multiSiteReady() && !_siteRealtimeAccept(table, ev, row, old)) return; // another site's change
   var _glow = typeof moGlowFor === 'function' ? moGlowFor(table, ev, row, old) : null; // someone else's change glows
 
   if (table === 'items') {
@@ -7856,11 +8514,12 @@ async function _sbUpsertAll() {
     if (db.purchaseOrders.length) {
       // Revision fields are stripped when the table doesn't have those
       // columns yet — one unknown column would reject the whole save.
-      var poRows = (_poRevColsOK === false || _poVatColOK === false)
+      var poRows = (_poRevColsOK === false || _poVatColOK === false || MS.colPo === false)
         ? db.purchaseOrders.map(function(p) {
             var c = Object.assign({}, p);
             if (_poRevColsOK === false) { delete c.revision; delete c.revisions; }
             if (_poVatColOK === false) delete c.vatExclusive;
+            if (MS.colPo === false) delete c.site;
             return c;
           })
         : db.purchaseOrders;
@@ -7996,10 +8655,13 @@ async function load() {
     db.accounts = r4.data || [];
     db.reconciliations = r5.data || []; // graceful — feature works locally even if table isn't set up yet
     db.purchaseOrders  = r6.data || []; // graceful — feature works locally even if table isn't set up yet
+    await _siteProbe();
+    _siteCapture(); // narrow to the current site (Cabuyao until the account's site is known)
     // Load credentials from Supabase before showing login screen (cross-device support)
     await loadGlobalSettings();
     await loadRequests();
     await loadInvoices();
+    await loadTransfers();
     db_audit = getAuditLocal();
     // First time — seed from Master List
     if (db.items.length === 0) {
@@ -8068,12 +8730,13 @@ function switchTab(name) {
   if (consSummary) consSummary.style.display = name === 'assets' ? 'none' : '';
   // Banners are about consumables (test mode, stocktake lock, reminders), so they're hidden on Assets pages
   document.body.classList.toggle('on-assets', name === 'assets');
-  var titles = { inventory: 'Inventory', usage: 'Usage Log', reorder: 'Reorder', report: 'Cost Report', dashboard: 'Dashboard', requests: 'Requests', audit: 'Audit Log', ai: 'Shelfie', assets: 'Assets' };
+  var titles = { inventory: 'Inventory', usage: 'Usage Log', reorder: 'Reorder', transfers: 'Transfers', report: 'Cost Report', dashboard: 'Dashboard', requests: 'Requests', audit: 'Audit Log', ai: 'Shelfie', assets: 'Assets' };
   var titleEl = document.getElementById('page-title');
   if (titleEl) titleEl.textContent = (titles[name] || name);
   if (name === 'inventory') renderInventory();
   if (name === 'usage') { logVisibleCount = LOG_PAGE_SIZE; renderLogs(); }
   if (name === 'reorder') renderReorder();
+  if (name === 'transfers') renderTransfers(true);
   if (name === 'report') { renderReport(); renderVariance(); renderMonthlyReport(); renderUserReport(); }
   if (name === 'dashboard') renderDashboard();
   if (name === 'requests') { reqVisibleCount = REQ_PAGE_SIZE; renderRequests(); }
@@ -8094,11 +8757,13 @@ function switchTab(name) {
 function openMobileMoreMenu() {
   var moreItems = [
     { tab:'reorder',   icon:'🔄', label:'Reorder' },
+    { tab:'transfers', icon:'🚚', label:'Transfers' },
     { tab:'report',    icon:'💰', label:'Cost Report' },
     { tab:'dashboard', icon:'📊', label:'Dashboard' },
     { tab:'audit',     icon:'📋', label:'Audit Log' }
   ];
   var html = moreItems.filter(function(it) {
+    if (it.tab === 'transfers') return canTransfer();
     return !isTabHidden(it.tab);
   }).map(function(it) {
     return '<div class="mm-item" onclick="switchTab(\''+it.tab+'\')">' + it.icon + ' ' + it.label + '</div>';
@@ -8343,7 +9008,7 @@ function _usage30(item) {
   db.logs.forEach(function(l) {
     if (l.itemId !== item.id || new Date(l.date).getTime() < cutoff) return;
     if (l.type === 'use' || l.type === 'damage') logged += Math.abs(l.qty || 0);
-    else if (l.type === 'adjust') { var d = adjustDelta(l); if (d < 0) short += -d; else if (d > 0) found += d; }
+    else if (l.type === 'adjust' && !isRecordCorrection(l) && !isTransferLog(l)) { var d = adjustDelta(l); if (d < 0) short += -d; else if (d > 0) found += d; }
   });
   return { logged: logged, unrecorded: Math.max(0, short - found) };
 }
@@ -8501,7 +9166,8 @@ function updateSummary() {
     const lbl = expCard.querySelector('.label');
     if (lbl) lbl.innerHTML = "<span class=\"em\">📅 </span>This Week's Cost";
     expCard.title = 'Week ' + opWeekLabel(wk) + '\nUsage ' + fmtPHP(r2(wc.usage)) + ' + Damage ' + fmtPHP(r2(wc.damage))
-      + ' + Shortage ' + fmtPHP(r2(wc.shortage)) + ' − Excess ' + fmtPHP(r2(wc.excess)) + '\nClick for the Cost Report';
+      + ' + Shortage ' + fmtPHP(r2(wc.shortage)) + ' − Excess ' + fmtPHP(r2(wc.excess))
+      + (wc.corrCount ? '\nRecord corrections (not included): ' + (wc.corrections < 0 ? '+' : '−') + fmtPHP(Math.abs(r2(wc.corrections))) : '') + '\nClick for the Cost Report';
   }
 
 }
@@ -8738,7 +9404,8 @@ async function saveItem() {
     syncItemCost(it);
   } else {
     data.id = uid();
-    data.seq = db.items.length ? Math.max(...db.items.map(i=>i.seq||0)) + 1 : 1;
+    data.seq = (RAW.items.length ? RAW.items : db.items).reduce(function(m, i) { return Math.max(m, i.seq || 0); }, 0) + 1;
+    if (multiSiteReady() && currentSite !== SITE_DEFAULT) data.site = currentSite;
     data.createdAt = new Date().toISOString();
     data.costLayers = qty > 0 ? [{ qty: qty, cost: data.cost || 0, date: data.createdAt }] : [];
     db.items.push(data);
@@ -8874,7 +9541,7 @@ function renderLogs() {
     rowsHtml += '<tr class="lg-row" data-id="' + log.id + '" onclick="openLogDetail(\'' + log.id + '\')" title="Click to view details">'
       + '<td class="lg-time">' + new Date(log.date).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', hour12: true }) + '</td>'
       + '<td><strong>' + esc(item ? item.name : 'Deleted Item') + '</strong>' + (item && item.sku ? '<div class="lg-sub">' + esc(item.sku) + '</div>' : '') + '</td>'
-      + '<td><span class="lg-type ' + (typeDot[log.type] || '') + '">' + (typeLbl[log.type] || esc(log.type)) + '</span></td>'
+      + '<td><span class="lg-type ' + (typeDot[log.type] || '') + '">' + (isTransferLog(log) ? (adjustDelta(log) < 0 ? 'Transfer out' : (log.varianceReason === 'Transfer cancelled' ? 'Transfer returned' : 'Transfer in')) : (typeLbl[log.type] || esc(log.type))) + '</span></td>'
       + '<td class="lg-qty ' + qtyCls + '">' + (delta > 0 ? '+' : delta < 0 ? '−' : '') + fmtInt(Math.abs(delta)) + ' <span class="lg-unit">' + esc(item ? (item.unit || '') : '') + '</span>'
       + (log.absQty != null ? '<div class="lg-sub">Stock after: ' + fmtInt(log.absQty) + '</div>' : '') + '</td>'
       + '<td class="lg-by">' + esc(log.by || '—') + '</td>'
@@ -11133,6 +11800,7 @@ async function saveReorderCart(generatePdf) {
       createdAt: now,
     };
     if (vatEx) poRecord.vatExclusive = true; // stripped from the save if the column is missing
+    if (MS.colPo === true) poRecord.site = currentSite;
     db.purchaseOrders.push(poRecord);
     if (vatEx && vatColOK === false) {
       alert('PO saved with VAT-exclusive pricing. To keep showing the VAT-ex unit prices when this PO is downloaded again later, '
@@ -11822,6 +12490,16 @@ function buildPurchaseOrderPdf(po, lineItems, opts) {
   var fromAddrLines = doc.splitTextToSize(PO_BUYER.address, 260);
   doc.text(fromAddrLines, margin, y); y += fromAddrLines.length * 12;
   doc.text('TIN: ' + PO_BUYER.tin, margin, y); y += 20;
+  // Deliver-to: the site this PO is for (shown once more than one site is set up, or the site has an address)
+  (function() {
+    var sid = poSiteOf(po), sr = siteRec(sid);
+    if (!(sr.address || sid !== SITE_DEFAULT || _siteHasOthers())) return;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Deliver to', margin, y); y += 14;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+    doc.text('Locad ' + sr.name + ' warehouse', margin, y); y += 12;
+    if (sr.address) { var dl = doc.splitTextToSize(sr.address, 260); doc.text(dl, margin, y); y += dl.length * 12; }
+    y += 8;
+  })();
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
@@ -12466,6 +13144,7 @@ function handleImport(e) {
     try {
       const data = JSON.parse(ev.target.result);
       if (!data.items || !Array.isArray(data.items)) throw new Error('Invalid format');
+      if (_msGuard('Importing a full backup')) return;
       db = data;
       updateSummary();
       _sbFullReplace();
@@ -12519,6 +13198,35 @@ function _rptSupplierFor(l) {
 }
 
 var _rptCountLogs = [];
+var _rptCorrLogs = [];
+var _rptTrLogs = [];
+// The record corrections in the report period (kept out of the cost total)
+function openRptCorrections() {
+  var rows = _rptCorrLogs.slice().sort(function(a, b) { return String(b.date).localeCompare(String(a.date)); });
+  var dt = function(iso) { return new Date(iso).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }); };
+  var tot = 0;
+  var body = rows.map(function(l) {
+    var item = db.items.find(function(i) { return i.id === l.itemId; }), d = adjustDelta(l);
+    var c = (l.costAmount != null) ? Math.abs(l.costAmount) : Math.abs(d) * (item ? (item.cost || 0) : 0);
+    tot += d < 0 ? c : -c;
+    var col = d < 0 ? 'var(--danger)' : 'var(--ok)';
+    return '<tr><td style="white-space:nowrap">' + dt(l.date) + '</td><td>' + esc(item ? item.name : 'Deleted Item') + '</td><td>' + esc(l.varianceReason || '') + '</td><td>' + esc(l.by || '—') + '</td>'
+      + '<td style="text-align:right;font-weight:600;color:' + col + '">' + (d > 0 ? '+' : '−') + fmt(Math.abs(d)) + ' ' + esc(item ? item.unit || '' : '') + '</td><td style="text-align:right;color:' + col + '">' + (d < 0 ? '' : '−') + fmtPHP(Math.round(c * 100) / 100) + '</td></tr>';
+  }).join('');
+  var html = '<h2 style="margin-bottom:4px">Record corrections</h2>'
+    + '<div style="font-size:13px;color:var(--muted);margin-bottom:12px">' + esc(_rptPeriodLabel()) + ' · ' + rows.length + ' adjustment' + (rows.length === 1 ? '' : 's') + ' · ' + (tot < 0 ? '+' : '−') + fmtPHP(Math.abs(Math.round(tot * 100) / 100)) + '</div>'
+    + '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">Adjustments with the reason "Previous miscount" or "Data entry error" fix a wrong stock record. They change the quantity on hand but are not counted as this period\'s cost or usage (and don\'t affect runway).</div>'
+    + '<div class="table-wrap" style="max-height:50vh;overflow-y:auto"><table><thead><tr><th>When</th><th>Item</th><th>Reason</th><th>By</th><th style="text-align:right">Change</th><th style="text-align:right">Value</th></tr></thead><tbody>' + (body || '<tr><td colspan="6" style="color:var(--muted)">None in this period.</td></tr>') + '</tbody></table></div>';
+  var bg = document.getElementById('rpt-count-modal');
+  if (!bg) {
+    bg = document.createElement('div'); bg.id = 'rpt-count-modal'; bg.className = 'modal-bg';
+    bg.innerHTML = '<div class="modal" style="max-width:820px"><div id="rpt-count-body"></div><div class="modal-actions"><button class="btn btn-primary" onclick="closeModal(\'rpt-count-modal\')">Close</button></div></div>';
+    bg.addEventListener('click', function(e) { if (e.target === bg) closeModal('rpt-count-modal'); });
+    document.body.appendChild(bg);
+  }
+  document.getElementById('rpt-count-body').innerHTML = html;
+  openModal('rpt-count-modal');
+}
 // Drill-down for a "Counted usage" row: every count that found a difference
 function openRptCountDetail(itemId) {
   var item = db.items.find(function(i) { return i.id === itemId; }), unit = item ? (item.unit || '') : '';
@@ -12750,11 +13458,13 @@ function renderReport() {
   // Much of the floor's usage is only recorded this way (daily counts), so
   // without these rows the item table showed almost nothing.
   var withCountRows = typeVal === 'all' || typeVal === 'use,damage';
-  _rptCountLogs = [];
+  _rptCountLogs = []; _rptCorrLogs = []; _rptTrLogs = [];
   if (withCountRows) db.logs.forEach(l => {
     if (l.type !== 'adjust' || !isLogVisible(l) || !_rptInBounds(l.date, bounds)) return;
     const item = db.items.find(i => i.id === l.itemId);
     if (cat && item?.category !== cat) return;
+    if (isTransferLog(l)) { _rptTrLogs.push(l); return; }
+    if (isRecordCorrection(l)) { _rptCorrLogs.push(l); return; }
     const d = adjustDelta(l); if (!d) return;
     const c = (l.costAmount !== undefined && l.costAmount !== null) ? Math.abs(l.costAmount) : Math.abs(d) * (item ? (item.cost || 0) : 0);
     const key = l.itemId + '|count';
@@ -12803,6 +13513,8 @@ function renderReport() {
   if (brk) brk.innerHTML = vb
     ? '<div><span>Recorded usage</span><b>' + fmtPHP(Math.round(consumeTotal * 100) / 100) + '</b></div>'
       + '<div title="Count variance: shortages found at stocktake (' + fmtPHP(Math.round(vb.shortage * 100) / 100) + ') minus excess found (' + fmtPHP(Math.round(vb.excess * 100) / 100) + ')"><span>Unrecorded (count variance)</span><b>' + (unrecorded < 0 ? '−' : '') + fmtPHP(Math.abs(unrecorded)) + '</b></div>'
+      + (vb.trOut || vb.trIn ? '<div style="opacity:.85" title="Stock moved between sites. Not usage, so not in the total."><span>Transfers · not in total</span><b>' + (vb.trOut ? 'out ' + fmtPHP(Math.round(vb.trOut * 100) / 100) : '') + (vb.trOut && vb.trIn ? ' · ' : '') + (vb.trIn ? 'in ' + fmtPHP(Math.round(vb.trIn * 100) / 100) : '') + '</b></div>' : '')
+      + (vb.corrCount ? '<div style="opacity:.85;cursor:pointer" onclick="openRptCorrections()" title="Previous miscount / Data entry error adjustments: they fix the stock record and are NOT in the total. Click for the list."><span>Record corrections · not in total</span><b>' + (vb.corrections < 0 ? '+' : '−') + fmtPHP(Math.abs(Math.round(vb.corrections * 100) / 100)) + '</b></div>' : '')
     : '<div><span>Recorded usage only</span></div>';
   document.getElementById('rpt-total-restock-cost').textContent = fmtPHP(restockTotal);
   document.getElementById('rpt-total-qty').textContent = fmt(grandQty);
@@ -13073,6 +13785,7 @@ function renderVariance() {
   // shown elsewhere, display them with the wrong sign.
   let logs = db.logs.filter(l => {
     if (l.type !== 'adjust') return false;
+    if (isTransferLog(l)) return false; // stock moved between sites, not a count discrepancy
     if (!adjustDelta(l)) return false; // zero variance = confirmed match, not a discrepancy
     if (!isLogVisible(l)) return false;
     if (!_rptInBounds(l.date, bounds)) return false;
@@ -13128,7 +13841,7 @@ function renderVariance() {
       + `<td>${actual !== '—' ? fmtInt(actual) + ' ' + esc(item?.unit||'') : '—'}</td>`
       + `<td style="font-weight:700;color:${vColor}">${vSign}${fmtInt(v)}</td>`
       + `<td style="font-weight:600;color:${costColor}">${fmtPHP(costImpact)}</td>`
-      + `<td style="color:var(--muted)">${esc(l.varianceReason || '—')}</td>`
+      + `<td style="color:var(--muted)">${esc(l.varianceReason || '—')}${isRecordCorrection(l) ? ' <span class="badge" style="background:var(--surface2);color:var(--muted);font-size:10px" title="Fixes the stock record; not counted in weekly cost or runway">record correction</span>' : ''}</td>`
       + `<td>${esc(l.by || '—')}</td>`;
     tbody.appendChild(tr);
   });
@@ -13141,6 +13854,7 @@ function exportVarianceCSV() {
 
   const logs = db.logs.filter(l => {
     if (l.type !== 'adjust') return false;
+    if (isTransferLog(l)) return false;
     if (!adjustDelta(l)) return false; // zero variance = confirmed match, not a discrepancy
     if (!isLogVisible(l)) return false;
     if (!_rptInBounds(l.date, bounds)) return false;
@@ -13392,7 +14106,7 @@ function renderFastMovers() {
   var since = Date.now() - 30 * 86400000, uses = {};
   db.logs.forEach(function(l) {
     if (!isLogVisible(l) || new Date(l.date).getTime() < since) return;
-    if (l.type === 'use' || l.type === 'damage' || (l.type === 'adjust' && adjustDelta(l) < 0)) uses[l.itemId] = (uses[l.itemId] || 0) + 1; // count shortfalls are usage too
+    if (l.type === 'use' || l.type === 'damage' || (l.type === 'adjust' && adjustDelta(l) < 0 && !isRecordCorrection(l) && !isTransferLog(l))) uses[l.itemId] = (uses[l.itemId] || 0) + 1; // count shortfalls are usage too
   });
   var list = catalogItems().filter(function(i) { return uses[i.id]; }).map(function(i) {
     var r = getRunway(i);
@@ -13550,7 +14264,7 @@ function _stripReqLocalFlags(r) { var c = Object.assign({}, r); delete c._unsync
 function _nextReqSeq(yyyymm) {
   var re = new RegExp('^REQ-' + yyyymm + '-(\\d+)$');
   var max = 0;
-  db_reqs.forEach(function(r) { var m = String(r.reqNumber || '').match(re); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+  db_reqs.concat(RAW.reqs || []).forEach(function(r) { var m = String(r.reqNumber || '').match(re); if (m) max = Math.max(max, parseInt(m[1], 10)); });
   return max + 1;
 }
 
@@ -15695,7 +16409,7 @@ function showCriticalStockAlert() {
   db.logs.forEach(function(l) {
     if (new Date(l.date).getTime() < since) return;
     // a count that came up short is usage too (much of it is only caught at the daily count)
-    if (l.type === 'use' || l.type === 'damage' || (l.type === 'adjust' && adjustDelta(l) < 0)) uses[l.itemId] = (uses[l.itemId] || 0) + 1;
+    if (l.type === 'use' || l.type === 'damage' || (l.type === 'adjust' && adjustDelta(l) < 0 && !isRecordCorrection(l) && !isTransferLog(l))) uses[l.itemId] = (uses[l.itemId] || 0) + 1;
   });
   var speed = function(i) { var r = getRunway(i); return { n: uses[i.id] || 0, days: r ? r.days : Infinity }; };
   var byFastest = function(a, b) { var x = speed(a), y = speed(b); return (y.n - x.n) || (x.days - y.days) || String(a.name).localeCompare(String(b.name)); };
@@ -15989,6 +16703,7 @@ function show(id, visible) {
 
 async function confirmReset() {
   if (!can('reset') && currentRole !== 'admin') return;
+  if (_msGuard('Reset')) return;
   showConfirm('Reset Inventory', 'Reset inventory to last imported quantities and clear all usage logs, reorders, and supply requests?\n\nItems with no import history will keep their current count.\n\nThis cannot be undone.', async function() {
     // Revert each item qty to its last imported baseline (if set)
     var itemsToUpdate = [];
@@ -16165,17 +16880,18 @@ function _countEntryNote() {
 // Progress is kept as a draft on this device so a refresh doesn't lose it.
 // Several people can count different categories on their own phones and
 // each book what they counted; items nobody counted keep their quantity.
-var CS_DRAFT_KEY = 'sb_countSheetDraft';
+var CS_DRAFT_KEY_BASE = 'sb_countSheetDraft';
+function _csDraftKey() { return CS_DRAFT_KEY_BASE + (currentSite && currentSite !== SITE_DEFAULT ? ':' + currentSite : ''); }
 var CS_FLAG_PCT = 50;
 var _cs = { counts: {}, view: 'count', filter: 'todo', cat: '', editing: {}, q: '', flagged: {}, recounted: {}, busy: false, result: null };
 
 function _csSaveDraft() {
-  try { localStorage.setItem(CS_DRAFT_KEY, JSON.stringify({ lockAt: stocktakeLockAt || null, savedAt: new Date().toISOString(), counts: _cs.counts, flagged: _cs.flagged, recounted: _cs.recounted })); } catch(e) {}
+  try { localStorage.setItem(_csDraftKey(), JSON.stringify({ lockAt: stocktakeLockAt || null, savedAt: new Date().toISOString(), counts: _cs.counts, flagged: _cs.flagged, recounted: _cs.recounted })); } catch(e) {}
 }
 function _csLoadDraft() {
-  try { return JSON.parse(localStorage.getItem(CS_DRAFT_KEY) || 'null'); } catch(e) { return null; }
+  try { return JSON.parse(localStorage.getItem(_csDraftKey()) || 'null'); } catch(e) { return null; }
 }
-function _csClearDraft() { try { localStorage.removeItem(CS_DRAFT_KEY); } catch(e) {} }
+function _csClearDraft() { try { localStorage.removeItem(_csDraftKey()); } catch(e) {} }
 
 function openCountSheet() {
   if (!canManageStocktake()) return;
@@ -17100,11 +17816,21 @@ function opWeekLabel(range) {
   return f(range.start) + ' – ' + f(range.end);
 }
 
+// Record corrections: adjustments that fix a wrong stock record rather than
+// stock actually used or lost this week ("Previous miscount", "Data entry
+// error"). They change the quantity on hand, but stay OUT of the weekly cost
+// and runway; the Cost Report shows them on their own line.
+var CORRECTION_REASONS = ['previous miscount', 'data entry error'];
+function isRecordCorrection(l) {
+  return !!(l && l.type === 'adjust' && CORRECTION_REASONS.indexOf(String(l.varianceReason || '').trim().toLowerCase()) !== -1);
+}
+
 // Weekly cost the way finance needs it: what was issued (usage + damage) plus
 // what went missing beyond that (count shortages), minus stock found (excess).
+// Record corrections are tallied separately (corrShort / corrFound), not in total.
 function weeklyCostFor(from, to, opts) {
   opts = opts || {};
-  var r = { usage: 0, damage: 0, shortage: 0, excess: 0 };
+  var r = { usage: 0, damage: 0, shortage: 0, excess: 0, corrShort: 0, corrFound: 0, corrCount: 0, trOut: 0, trIn: 0 };
   db.logs.forEach(function(l) {
     var d = new Date(l.date);
     if (from && d < from) return;
@@ -17118,9 +17844,12 @@ function weeklyCostFor(from, to, opts) {
       var delta = adjustDelta(l);
       if (!delta) return;
       var c = (l.costAmount !== undefined && l.costAmount !== null) ? Math.abs(l.costAmount) : Math.abs(delta) * (item ? (item.cost || 0) : 0);
+      if (isTransferLog(l)) { if (delta < 0) r.trOut += c; else r.trIn += c; return; } // moved between sites, not used
+      if (isRecordCorrection(l)) { r.corrCount++; if (delta < 0) r.corrShort += c; else r.corrFound += c; return; }
       if (delta < 0) r.shortage += c; else r.excess += c;
     }
   });
+  r.corrections = r.corrShort - r.corrFound;
   r.variance = r.shortage - r.excess;
   r.total = r.usage + r.damage + r.variance;
   return r;
@@ -17436,6 +18165,7 @@ async function downloadBackup(filename, statusElId) {
 
 async function confirmFullReset() {
   if (currentRole !== 'superuser') return;
+  if (_msGuard('Full Reset')) return;
   showConfirm('Full Reset', 'This will:\n\n• Set ALL item quantities to 0\n• Clear the import baseline\n• Delete all logs, reorders, and requests\n\nAfter this, import a new file to set the starting inventory.\n\nThis cannot be undone.', async function() {
     var now = new Date().toISOString();
     // Zero out all quantities and clear baseline
@@ -17482,6 +18212,7 @@ function getContactInfo() {
 
 function openSettings() {
   renderAssetAccessSettings();
+  renderSiteSettings();
   renderSlackItemsSettings();
   renderSeasonSettings();
   document.getElementById('set-admin-username').value = getAdminUsername();
@@ -18189,6 +18920,7 @@ function exportInventoryCSV() {
 }
 
 function clearLog() {
+  if (_msGuard('Clearing the log')) return;
   var fromVal = document.getElementById('log-date-from').value;
   var toVal   = document.getElementById('log-date-to').value;
   var hasFilter = fromVal || toVal;
@@ -19732,6 +20464,7 @@ async function applyImport() {
       createdAt: now,
       updatedAt: now
     };
+    if (multiSiteReady() && currentSite !== SITE_DEFAULT) newItem.site = currentSite;
     db.items.push(newItem);
     createdItems.push(newItem);
     // Opening stock log
@@ -21882,6 +22615,7 @@ async function aiGeneratePO(input) {
     createdBy: (currentUser && currentUser.username) ? currentUser.username + ' (Shelfie)' : 'Shelfie',
     createdAt: now,
   };
+  if (MS.colPo === true) poRecord.site = currentSite;
   db.purchaseOrders.push(poRecord);
   logAudit('Purchase Order generated (Shelfie)', poNumber + ' — ' + supplier + ' (' + cart.length + ' item' + (cart.length === 1 ? '' : 's') + ')');
   poHistoryAdd(poNumber, 'created', { approvedBy: approvedBy, totalAfter: totalPayable, changes: [supplier + ' · ' + cart.length + ' line(s) · created with Shelfie'] });
