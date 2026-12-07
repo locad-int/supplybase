@@ -1532,6 +1532,13 @@ body.sb2 .dash-kpi, body.sb2 .dash-section { border-color: var(--border); box-sh
 }
 </style>
 <body class="sb2">
+<!-- Shown from the first paint until data is loaded and the login / app is ready, so the empty app never flashes -->
+<div id="boot-splash" style="position:fixed;inset:0;z-index:1002;background:#f4f5f7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .25s ease">
+  <div style="font:800 30px/1 'Space Grotesk','Segoe UI',system-ui,sans-serif;letter-spacing:.06em;color:#0c0c0c">LOCAD</div>
+  <div style="font:600 13px/1 'Segoe UI',system-ui,sans-serif;color:#64748b;letter-spacing:.02em">SupplyBase</div>
+  <div class="boot-spin" aria-label="Loading" style="width:26px;height:26px;border-radius:50%;border:3px solid #e2e4e9;border-top-color:#16a34a;animation:bootspin .8s linear infinite"></div>
+  <style>@keyframes bootspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.boot-spin{animation:none}}</style>
+</div>
 
 <div id="session-warn-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:#b45309;color:#fff;padding:10px 20px;align-items:center;justify-content:center;gap:12px;font-size:13px;font-weight:600">
   ⚠ You'll be logged out in 1 minute due to inactivity.
@@ -4449,9 +4456,22 @@ function cancelTransfer(id) {
   };
 })();
 var _trHashDone = false;
+// Loading screen: removed once load() has finished (login shown, session
+// restored, or setup screen shown). Safety net after 20 s in case of a hang.
+function _hideBootSplash() {
+  var el = document.getElementById('boot-splash'); if (!el || el.dataset.gone) return;
+  el.dataset.gone = '1'; el.style.opacity = '0'; el.style.pointerEvents = 'none';
+  setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 300);
+}
+(function() {
+  var _origLoad = load;
+  load = async function() { try { return await _origLoad.apply(this, arguments); } finally { _hideBootSplash(); } };
+  setTimeout(_hideBootSplash, 20000);
+})();
 // A slip's QR opens SupplyBase at #transfer=TR-…
-function _trOpenFromHash() {
+async function _trOpenFromHash() {
   var m = (location.hash || '').match(/transfer=([A-Z0-9-]+)/i); if (!m) return;
+  if (!TR.list.length) await loadTransfers();
   var t = TR.list.find(function(x) { return x.number === decodeURIComponent(m[1]); }); if (!t) return;
   if (t.toSite !== currentSite && canSwitchSite()) { setSite(t.toSite); }
   switchTab('transfers');
@@ -8640,6 +8660,7 @@ async function load() {
   if (!sb) { if (!initSupabase()) { showSetupOverlay(''); return; } }
   document.getElementById('supa-setup-error').textContent = 'Loading data…';
   try {
+    var _probeP = _siteProbe(); // runs alongside the data fetch below
     var [r1, r2, r3, r4, r5, r6] = await Promise.all([
       sb.from('items').select('*').order('seq'),
       fetchAllRows('logs', 'date'),
@@ -8655,13 +8676,13 @@ async function load() {
     db.accounts = r4.data || [];
     db.reconciliations = r5.data || []; // graceful — feature works locally even if table isn't set up yet
     db.purchaseOrders  = r6.data || []; // graceful — feature works locally even if table isn't set up yet
-    await _siteProbe();
+    await _probeP;
     _siteCapture(); // narrow to the current site (Cabuyao until the account's site is known)
     // Load credentials from Supabase before showing login screen (cross-device support)
     await loadGlobalSettings();
     await loadRequests();
     await loadInvoices();
-    await loadTransfers();
+    loadTransfers().then(function() { var tp = document.getElementById('tab-transfers'); if (tp && tp.classList.contains('active')) renderTransfers(); }); // background
     db_audit = getAuditLocal();
     // First time — seed from Master List
     if (db.items.length === 0) {
