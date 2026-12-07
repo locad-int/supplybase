@@ -1534,8 +1534,14 @@ body.sb2 .dash-kpi, body.sb2 .dash-section { border-color: var(--border); box-sh
 <body class="sb2">
 <!-- Shown from the first paint until data is loaded and the login / app is ready, so the empty app never flashes -->
 <div id="boot-splash" style="position:fixed;inset:0;z-index:1002;background:#f4f5f7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .25s ease">
-  <div style="font:800 30px/1 'Space Grotesk','Segoe UI',system-ui,sans-serif;letter-spacing:.06em;color:#0c0c0c">LOCAD</div>
-  <div style="font:600 13px/1 'Segoe UI',system-ui,sans-serif;color:#64748b;letter-spacing:.02em">SupplyBase</div>
+  <svg role="img" aria-label="Locad" viewBox="0 0 303 59" xmlns="http://www.w3.org/2000/svg" style="height:40px;width:auto;display:block">
+<path d="M20.6635 43.021V0H0V59H48.7294V43.021H20.6635Z" fill="#0c0c0c"/>
+<path d="M174.332 23.5742V8.92472C174.332 3.9883 169.986 0 164.602 0H125.412C120.028 0 115.687 3.9883 115.687 8.92472V50.0753C115.687 55.0117 120.033 59 125.417 59H164.607C169.991 59 174.337 55.0117 174.337 50.0753V33.9675H153.669V43.021H136.355V14.6392H153.669V23.5742H174.337H174.332Z" fill="#0c0c0c"/>
+<path d="M293.27 0H244.354V59H293.27C298.654 59 303 55.0117 303 50.0753V8.92472C303 3.9883 298.659 0 293.27 0ZM282.331 43.021H265.018V14.6392H282.331V43.021Z" fill="#0c0c0c"/>
+<path d="M101.8 0H62.6149C57.2309 0 52.8896 3.9883 52.8896 8.92472V50.0753C52.8896 55.0117 57.2309 59 62.6149 59H101.805C107.189 59 111.53 55.0117 111.53 50.0753V8.92472C111.53 3.9883 107.189 0 101.8 0ZM90.5156 43.021H73.8216V40.6301H90.5156V43.021ZM90.5156 39.3368H73.8216V34.5601H90.5156V39.3368ZM90.5672 27.1709V33.21H73.8371V27.1709H69.0468L82.2047 14.6598L95.3524 27.1709H90.562H90.5672Z" fill="#0c0c0c"/>
+<path d="M225.131 0H191.542L174.843 59H195.816L198.289 50.2402H218.39L220.862 59H241.794L225.131 0ZM202.078 36.817L208.339 14.6547L214.601 36.817H202.083H202.078Z" fill="#0c0c0c"/>
+</svg>
+  <div style="font:600 13px/1 'Segoe UI',system-ui,sans-serif;color:#64748b;letter-spacing:.04em;margin-top:2px">SupplyBase</div>
   <div class="boot-spin" aria-label="Loading" style="width:26px;height:26px;border-radius:50%;border:3px solid #e2e4e9;border-top-color:#16a34a;animation:bootspin .8s linear infinite"></div>
   <style>@keyframes bootspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.boot-spin{animation:none}}</style>
 </div>
