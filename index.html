@@ -12615,13 +12615,6 @@ function buildPurchaseOrderPdf(po, lineItems, opts) {
       return [l.description, fmtInt(l.qty) + (l.unit ? ' ' + l.unit : ''), fmtPHPPdf(l.unitPrice) + (l.days > 0 ? ' / day' : ''), l.days > 0 ? fmtInt(l.days) : '-', fmtPHPPdf(l.total)];
     }),
   });
-  if (_hasDays) {
-    y = doc.lastAutoTable.finalY + 12;
-    doc.setFontSize(8); doc.setTextColor(90, 90, 90);
-    doc.text('Rental lines: Total = Unit Price per day' + (_vx ? ' x 1.12 (VAT)' : '') + ' x Qty x Days.', margin, y);
-    doc.setTextColor(0, 0, 0); doc.setFontSize(10);
-    doc.lastAutoTable.finalY = y;
-  }
   y = doc.lastAutoTable.finalY + 10;
 
   var totalsX = pageWidth - margin - 200;
@@ -13114,6 +13107,17 @@ var _modalSeq = 0;
 function openModal(id) {
   var el = document.getElementById(id);
   clearTimeout(_modalCloseT[id]); // reopened while it was still fading out
+  // The newest popup always sits on top — e.g. Preview PDF opened from PO
+  // Details used to appear underneath it (both shared one layer and Details
+  // comes later in the page).
+  var top = 100, own = parseInt(el.dataset.baseZ || el.style.zIndex || '0', 10) || 0;
+  if (!el.dataset.baseZ) el.dataset.baseZ = String(own);
+  document.querySelectorAll('.modal-bg.open').forEach(function(m) {
+    if (m === el) return;
+    var z = parseInt(m.style.zIndex || getComputedStyle(m).zIndex, 10) || 100;
+    if (z >= top) top = z + 1;
+  });
+  el.style.zIndex = String(Math.max(top, own));
   el.classList.remove('closing');
   el.classList.add('open');
   el.dataset.openSeq = String(++_modalSeq);
