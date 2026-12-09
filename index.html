@@ -10501,6 +10501,15 @@ function unmarkCustomItemReceived(poId, idx) {
   }, { confirmLabel: 'Undo' });
 }
 
+// Sort key for a Reorder row: when it was created (PO record first, then its lines)
+function _roRowTs(po, items) {
+  var cands = [];
+  if (po) cands.push(po.createdAt, po.date);
+  (items || []).forEach(function(r) { cands.push(r.orderedAt, r.createdAt, r.orderDate); });
+  for (var i = 0; i < cands.length; i++) { var t = cands[i] ? new Date(cands[i]).getTime() : NaN; if (!isNaN(t)) return t; }
+  var m = po && String(po.poNumber || '').match(/PO-(\d{4})(\d{2})-(\d+)/);
+  return m ? new Date(+m[1], +m[2] - 1, 1).getTime() + (+m[3]) : 0;
+}
 function renderReorder() {
   // Backfill receivedAt for records marked received before timeline tracking
   db.reorders.forEach(r => {
@@ -10579,16 +10588,20 @@ function renderReorder() {
         : (anyRecv ? 'Partly received' : (allNeeded ? 'Needed' : 'Ordered'));
       var dueRaw = (po && po.delivery) || (u.items.map(function(r) { return r.deliveryDate; }).filter(Boolean).sort()[0]) || '';
       var pct = d.orderedValue > 0 ? Math.min(100, Math.round(d.receivedValue / d.orderedValue * 100)) : (done ? 100 : 0);
-      return { kind: 'po', po: u.poNumber, supplier: (po && po.supplier) || (u.items[0] && u.items[0].supplier) || '', n: nLines,
+      return { kind: 'po', po: u.poNumber, ts: _roRowTs(po, u.items), supplier: (po && po.supplier) || (u.items[0] && u.items[0].supplier) || '', n: nLines,
         total: d.orderedValue, dueRaw: dueRaw, pct: pct, linesDone: d.linesDone, open: !done, label: label, cancelled: cxd, anyRecv: anyRecv,
         tone: cxd ? 'danger' : done ? 'ok' : (allNeeded && !anyRecv ? 'danger' : 'warn') };
     }
     var r = u, item = db.items.find(function(i) { return i.id === r.itemId; });
     var recv = r.status === 'received';
-    return { kind: 'line', r: r, name: item ? item.name : 'Deleted Item', supplier: r.supplier || '', n: 1,
+    return { kind: 'line', r: r, ts: _roRowTs(null, [r]), name: item ? item.name : 'Deleted Item', supplier: r.supplier || '', n: 1,
       total: (r.qty || 0) * (r.cost || 0), dueRaw: r.deliveryDate || '', pct: recv ? 100 : 0, linesDone: recv ? 1 : 0, open: !recv,
       label: recv ? 'Received' : (r.status === 'needed' ? 'Needed' : 'Ordered'), tone: recv ? 'ok' : (r.status === 'needed' ? 'danger' : 'warn') };
   });
+  // Newest first: by when the PO (or loose reorder) was created; same moment → higher PO number first.
+  // (Before, POs were ordered by their lines' order *date* only, and POs made only of
+  // non-catalog lines — e.g. rentals — always ended up at the bottom.)
+  rowsData.sort(function(a, b) { return (b.ts - a.ts) || String(b.po || '').localeCompare(String(a.po || '')); });
   var counts = { open: 0, received: 0, all: rowsData.length };
   rowsData.forEach(function(x) { if (!x.cancelled) counts[x.open ? 'open' : 'received']++; }); // cancelled POs only show under All
   ['open', 'received', 'all'].forEach(function(k) { var c = document.getElementById('ro-c-' + k); if (c) c.textContent = counts[k] || ''; });
