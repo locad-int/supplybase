@@ -4143,15 +4143,23 @@ function _trModal(id, maxw) {
   }
   return document.getElementById(id + '-body');
 }
-function openNewTransfer() {
+// Edit an in-transit transfer (source site only): add items, change quantities, remove lines
+function openEditTransfer(id) {
+  var t = TR.list.find(function(x) { return x.id === id; });
+  if (!t || t.status !== 'in_transit' || t.fromSite !== currentSite || !canTransfer()) return;
+  closeModal('tr-detail-modal');
+  openNewTransfer(t);
+}
+function openNewTransfer(editT) {
   if (!canTransfer()) return;
   var others = SITES.filter(function(s) { return s.id !== currentSite; });
   if (!others.length) { alert('Add another site first.'); return; }
-  TR.cart = [];
+  TR.editId = editT ? editT.id : null;
+  TR.cart = editT ? (editT.lines || []).map(function(l) { return { itemId: l.fromItemId, qty: l.qty, orig: l.qty, name: l.name, unit: l.unit }; }) : [];
   var b = _trModal('tr-new-modal', 760);
-  b.innerHTML = '<h2>New transfer from ' + esc(siteName(currentSite)) + '</h2>'
-    + '<div class="form-grid"><div class="form-group"><label>Send to *</label><select id="tr-to">' + others.map(function(s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('') + '</select></div>'
-    + '<div class="form-group"><label>Notes</label><input id="tr-notes" placeholder="e.g. Cebu opening stock, truck plate, DR #"></div>'
+  b.innerHTML = '<h2>' + (editT ? 'Edit ' + esc(editT.number) + ' <span style="font-size:13px;font-weight:500;color:var(--muted)">' + esc(siteName(editT.fromSite)) + ' → ' + esc(siteName(editT.toSite)) + ' · in transit</span>' : 'New transfer from ' + esc(siteName(currentSite))) + '</h2>'
+    + '<div class="form-grid"><div class="form-group"><label>Send to *</label><select id="tr-to"' + (editT ? ' disabled' : '') + '>' + others.map(function(s) { return '<option value="' + s.id + '"' + (editT && editT.toSite === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>'
+    + '<div class="form-group"><label>Notes</label><input id="tr-notes" placeholder="e.g. Cebu opening stock, truck plate, DR #" value="' + esc(editT && editT.notes || '') + '"></div>'
     + '<div class="form-group full"><label>Add item</label><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:200px;position:relative">'
     + '<input id="tr-search" placeholder="Search item…" autocomplete="off" oninput="trFilterItems()" onfocus="trFilterItems()" onblur="setTimeout(function(){var d=document.getElementById(\'tr-dd\');if(d)d.style.display=\'none\'},180)">'
     + '<input type="hidden" id="tr-item"><div id="tr-dd" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;max-height:220px;overflow-y:auto;z-index:200;box-shadow:0 4px 16px rgba(0,0,0,.12)"></div></div>'
@@ -4159,8 +4167,11 @@ function openNewTransfer() {
     + '<button type="button" class="btn btn-secondary" onclick="trAddLine()">+ Add</button></div>'
     + '<div id="tr-msg" role="alert" style="display:none;margin-top:6px;padding:7px 10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:12px"></div>'
     + '<div id="tr-lines" style="margin-top:8px"></div></div></div>'
-    + '<div style="font-size:12px;color:var(--muted);margin-top:4px">Shipping takes the stock out of ' + esc(siteName(currentSite)) + ' now (at its batch cost) and shows it as in transit. It is not counted as usage or cost. The receiving site confirms what arrived.</div>'
-    + '<div class="modal-actions"><button class="btn btn-secondary" onclick="closeModal(\'tr-new-modal\')">Cancel</button><button class="btn btn-primary" id="tr-ship-btn" onclick="shipTransfer()">Ship transfer</button></div>';
+    + '<div style="font-size:12px;color:var(--muted);margin-top:4px">' + (editT
+        ? 'Saving takes any extra quantity out of ' + esc(siteName(currentSite)) + ' and puts back anything you lower or remove. Each change is recorded on the transfer.'
+        : 'Shipping takes the stock out of ' + esc(siteName(currentSite)) + ' now (at its batch cost) and shows it as in transit. It is not counted as usage or cost. The receiving site confirms what arrived.') + '</div>'
+    + '<div class="modal-actions"><button class="btn btn-secondary" onclick="closeModal(\'tr-new-modal\')">Cancel</button>'
+    + (editT ? '<button class="btn btn-primary" id="tr-ship-btn" onclick="saveTransferEdit()">Save changes</button>' : '<button class="btn btn-primary" id="tr-ship-btn" onclick="shipTransfer()">Ship transfer</button>') + '</div>';
   trRenderCart();
   openModal('tr-new-modal');
 }
@@ -4190,7 +4201,8 @@ function trAddLine() {
   var qty = parseFloat(document.getElementById('tr-qty').value);
   if (!(qty > 0)) { _trMsg('Enter the quantity to send.'); return; }
   var inCart = TR.cart.filter(function(c) { return c.itemId === id; }).reduce(function(s, c) { return s + c.qty; }, 0);
-  if (qty + inCart > (it.qty || 0)) { _trMsg('Only ' + fmtInt(it.qty || 0) + ' ' + (it.unit || '') + ' of ' + it.name + ' on hand' + (inCart ? ' (' + fmtInt(inCart) + ' already on this transfer)' : '') + '.'); return; }
+  var already = TR.cart.filter(function(c) { return c.itemId === id; }).reduce(function(s, c) { return s + (c.orig || 0); }, 0); // shipped earlier on this transfer
+  if (qty + inCart - already > (it.qty || 0)) { _trMsg('Only ' + fmtInt(it.qty || 0) + ' ' + (it.unit || '') + ' of ' + it.name + ' on hand' + (inCart ? ' (' + fmtInt(inCart) + ' already on this transfer)' : '') + '.'); return; }
   var ex = TR.cart.find(function(c) { return c.itemId === id; });
   if (ex) ex.qty += qty; else TR.cart.push({ itemId: id, qty: qty });
   document.getElementById('tr-item').value = ''; document.getElementById('tr-search').value = ''; document.getElementById('tr-qty').value = '';
@@ -4198,15 +4210,26 @@ function trAddLine() {
   document.getElementById('tr-search').focus();
 }
 function trRemoveLine(i) { TR.cart.splice(i, 1); trRenderCart(); }
+function trSetQty(i, v) {
+  var c = TR.cart[i]; if (!c) return;
+  var it = db.items.find(function(x) { return x.id === c.itemId; }) || {};
+  var n = Math.max(0, Math.round(parseFloat(v) || 0));
+  if (n - (c.orig || 0) > (it.qty || 0)) { _trMsg('Only ' + fmtInt(it.qty || 0) + ' more ' + (it.unit || '') + ' of ' + (it.name || c.name) + ' on hand.'); n = (c.orig || 0) + (it.qty || 0); }
+  else _trMsg('');
+  c.qty = n; trRenderCart();
+}
 function trRenderCart() {
   var box = document.getElementById('tr-lines'); if (!box) return;
   if (!TR.cart.length) { box.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:8px;background:var(--surface2);border-radius:8px">No items yet — search above and click Add.</div>'; return; }
   var tot = 0;
   box.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Item</th><th style="text-align:right">Send</th><th style="text-align:right">On hand after</th><th style="text-align:right">Est. value</th><th></th></tr></thead><tbody>'
     + TR.cart.map(function(c, i) {
-      var it = db.items.find(function(x) { return x.id === c.itemId; }) || {};
+      var it = db.items.find(function(x) { return x.id === c.itemId; }) || { name: c.name, unit: c.unit };
       var v = c.qty * (currentUnitCost(it) || it.cost || 0); tot += v;
-      return '<tr><td>' + esc(it.name || '') + '</td><td style="text-align:right">' + fmtInt(c.qty) + ' ' + esc(_plural(it.unit || '', c.qty)) + '</td><td style="text-align:right">' + fmtInt((it.qty || 0) - c.qty) + '</td><td style="text-align:right">' + fmtPHP(Math.round(v * 100) / 100) + '</td>'
+      var d = c.qty - (c.orig || 0);
+      var qtyCell = '<input type="number" min="0" step="1" value="' + c.qty + '" style="width:90px;text-align:right" onchange="trSetQty(' + i + ',this.value)" aria-label="Quantity"> ' + esc(_plural(it.unit || '', c.qty))
+        + (TR.editId && d ? '<div style="font-size:11px;color:' + (d > 0 ? 'var(--warn)' : 'var(--ok)') + '">' + (c.orig ? (d > 0 ? '+' : '−') + fmtInt(Math.abs(d)) + ' vs shipped' : 'new line') + '</div>' : '');
+      return '<tr><td>' + esc(it.name || '') + '</td><td style="text-align:right">' + qtyCell + '</td><td style="text-align:right">' + fmtInt((it.qty || 0) - d) + '</td><td style="text-align:right">' + fmtPHP(Math.round(v * 100) / 100) + '</td>'
         + '<td><button class="btn btn-secondary btn-sm" onclick="trRemoveLine(' + i + ')" aria-label="Remove">✕</button></td></tr>';
     }).join('') + '</tbody></table></div><div style="text-align:right;font-size:13px;margin-top:6px">Estimated value <b>' + fmtPHP(Math.round(tot * 100) / 100) + '</b> · ' + TR.cart.length + ' line' + (TR.cart.length === 1 ? '' : 's') + '</div>';
 }
@@ -4276,6 +4299,104 @@ async function shipTransfer() {
   } finally { btn.disabled = false; btn.textContent = 'Ship transfer'; }
 }
 
+// Remove `qty` from the END of a line's batches (last taken goes back first); returns them oldest-first
+function _trGiveBack(layers, qty) {
+  var out = [], left = qty;
+  for (var i = layers.length - 1; i >= 0 && left > 0; i--) {
+    var take = Math.min(layers[i].qty, left);
+    out.unshift({ qty: take, cost: layers[i].cost });
+    layers[i].qty -= take; left -= take;
+    if (layers[i].qty <= 0) layers.splice(i, 1);
+  }
+  return out;
+}
+function _trMerge(layers) {
+  var out = [];
+  layers.forEach(function(u) { var last = out[out.length - 1]; if (last && last.cost === u.cost) last.qty += u.qty; else out.push({ qty: u.qty, cost: u.cost }); });
+  return out;
+}
+async function saveTransferEdit() {
+  var t = TR.list.find(function(x) { return x.id === TR.editId; });
+  if (!t || t.status !== 'in_transit' || t.fromSite !== currentSite || !canTransfer()) return;
+  if (checkStocktakeLock('use')) return;
+  var btn = document.getElementById('tr-ship-btn'); btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    var fresh = await sb.from('stock_transfers').select('*').eq('id', t.id).single();
+    if (fresh.data && fresh.data.status !== 'in_transit') throw new Error('This transfer was already ' + fresh.data.status.replace('_', ' ') + ' — it can\'t be edited now. Refresh.');
+    if (fresh.data) Object.assign(t, fresh.data); // edit against the latest saved lines
+    var notes = document.getElementById('tr-notes').value.trim();
+    var want = {}; TR.cart.forEach(function(c) { want[c.itemId] = (want[c.itemId] || 0) + c.qty; });
+    var lines = JSON.parse(JSON.stringify(t.lines || []));
+    var ids = Object.keys(want); lines.forEach(function(l) { if (ids.indexOf(l.fromItemId) === -1) ids.push(l.fromItemId); });
+    var now = new Date().toISOString(), by = (currentUser && currentUser.username) || '', dest = siteName(t.toSite);
+    var logs = [], touched = [], newItems = [], changes = [], byName = null, maxSeq = 0;
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i], line = lines.find(function(l) { return l.fromItemId === id; });
+      var oldQ = line ? line.qty : 0, newQ = want[id] || 0, d = newQ - oldQ;
+      if (!d) continue;
+      var it = db.items.find(function(x) { return x.id === id; });
+      if (!it) throw new Error('An item on this transfer is no longer in ' + siteName(currentSite) + '\'s catalog.');
+      var f = await sb.from('items').select('qty,costLayers').eq('id', id).single();
+      if (f.data) { it.qty = f.data.qty; if (Array.isArray(f.data.costLayers)) it.costLayers = f.data.costLayers; }
+      if (d > 0) {
+        if (d > (it.qty || 0)) throw new Error('Only ' + fmtInt(it.qty || 0) + ' more ' + (it.unit || '') + ' of ' + it.name + ' on hand.');
+        if (!line) {
+          if (!byName) {
+            var destItems = await _trDestItems(t.toSite); byName = {};
+            destItems.forEach(function(x) { byName[_trNameKey(x.name)] = x; });
+            maxSeq = RAW.items.concat(destItems).reduce(function(m, x) { return Math.max(m, x.seq || 0); }, 0);
+          }
+          var twin = byName[_trNameKey(it.name)];
+          if (!twin) {
+            twin = { id: uid(), seq: ++maxSeq, name: it.name, category: it.category || '', location: '', qty: 0, unit: it.unit || '', minQty: 0, reorderQty: 0,
+              cost: it.cost || 0, supplier: it.supplier || '', sku: it.sku || '', notes: '', costLayers: [], maxRef: 0, site: t.toSite, createdAt: now, updatedAt: now };
+            byName[_trNameKey(it.name)] = twin; newItems.push(twin);
+          }
+          line = { fromItemId: it.id, toItemId: twin.id, name: it.name, unit: it.unit || '', qty: 0, layers: [], value: 0 };
+          lines.push(line);
+        }
+        var used = _trTakeLayers(it, d);
+        it.qty = (it.qty || 0) - d;
+        line.layers = _trMerge((line.layers || []).concat(used)); line.qty += d; line.value = _trLayersValue(line.layers);
+        logs.push({ id: uid(), itemId: it.id, type: 'adjust', qty: d, absQty: it.qty, variance: -d, varianceReason: 'Transfer to ' + dest, by: by, date: now,
+          notes: t.number + ' edited: +' + fmtInt(d) + ' added', ref: 'transfer:' + t.number, costAmount: _trLayersValue(used), costDetail: _trLayersText(used) });
+        changes.push((oldQ ? it.name + ' ' + fmtInt(oldQ) + ' → ' + fmtInt(newQ) : 'Added ' + it.name + ' ' + fmtInt(newQ)));
+      } else {
+        var give = -d, back = _trGiveBack(line.layers || [], give);
+        var L = getLayers(it); back.slice().reverse().forEach(function(u) { L.unshift({ qty: u.qty, cost: u.cost, date: t.createdAt }); });
+        it.qty = (it.qty || 0) + give;
+        line.qty -= give; line.value = _trLayersValue(line.layers || []);
+        logs.push({ id: uid(), itemId: it.id, type: 'adjust', qty: give, absQty: it.qty, variance: give, varianceReason: 'Transfer edited', by: by, date: now,
+          notes: t.number + ' edited: ' + fmtInt(give) + (newQ ? ' taken off' : ' removed from transfer') + ' — back in ' + siteName(currentSite), ref: 'transfer:' + t.number, costAmount: _trLayersValue(back), costDetail: _trLayersText(back) });
+        changes.push(newQ ? it.name + ' ' + fmtInt(oldQ) + ' → ' + fmtInt(newQ) : 'Removed ' + it.name + ' (' + fmtInt(oldQ) + ')');
+        if (line.qty <= 0) lines = lines.filter(function(l) { return l !== line; });
+      }
+      it.updatedAt = now; syncItemCost(it); touched.push(it);
+    }
+    var notesChanged = (notes || null) !== (t.notes || null);
+    if (!changes.length && !notesChanged) { closeModal('tr-new-modal'); toastMsg('No changes'); return; }
+    if (!lines.length) throw new Error('A transfer needs at least one item. To call it off, close this and use Cancel transfer instead.');
+    var upd = { lines: lines, notes: notes || null };
+    var u = await sb.from('stock_transfers').update(upd).eq('id', t.id).eq('status', 'in_transit');
+    if (u.error) throw new Error('Could not save the transfer: ' + u.error.message);
+    if (newItems.length) {
+      var ni = await sb.from('items').insert(newItems);
+      if (ni.error) console.warn('Destination items not created:', ni.error.message);
+      newItems.forEach(function(x) { RAW.items.push(x); RAW._byId[x.id] = x; });
+    }
+    for (var k = 0; k < touched.length; k++) await sbUpdateItem(touched[k]);
+    logs.forEach(function(lg) { db.logs.push(lg); });
+    if (logs.length) await sbInsertLogs(logs);
+    Object.assign(t, upd);
+    logAudit('Transfer edited', t.number + ': ' + (changes.join('; ') || 'notes updated'));
+    closeModal('tr-new-modal');
+    updateSummary(); renderInventory(); renderLogs(); renderTransfers();
+    toastMsg(t.number + ' updated');
+    openTransferDetail(t.id);
+  } catch (e) { _trMsg(e.message || String(e)); }
+  finally { btn.disabled = false; btn.textContent = 'Save changes'; }
+}
+
 // ── Detail / slip ───────────────────────────────────────────────────────────
 function openTransferDetail(id) {
   var t = TR.list.find(function(x) { return x.id === id; }); if (!t) return;
@@ -4293,9 +4414,15 @@ function openTransferDetail(id) {
     }).join('') + '</tbody></table></div>'
     + '<div style="text-align:right;font-size:13px;margin-top:6px">Total value <b>' + fmtPHP(Math.round(_trValue(t) * 100) / 100) + '</b></div>'
     + (t.receiveNotes ? '<div style="font-size:13px;margin-top:8px">Receiving notes: ' + esc(t.receiveNotes) + '</div>' : '')
+    + (function() {
+        var ed = db.logs.filter(function(l) { return l.ref === 'transfer:' + t.number && / edited: /.test(l.notes || ''); }).sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); });
+        if (!ed.length) return '';
+        return '<div style="margin-top:12px"><div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px">Changes after shipping</div>'
+          + ed.map(function(l) { var it = db.items.find(function(x) { return x.id === l.itemId; }); return '<div style="font-size:12px;padding:2px 0">' + _trDate(l.date) + ' · ' + esc(l.by || '') + ' · ' + esc(it ? it.name : '') + ': ' + esc(String(l.notes || '').replace(t.number + ' edited: ', '')) + '</div>'; }).join('') + '</div>';
+      })()
     + '<div id="trc-box" style="display:none;margin-top:12px;padding:10px 12px;border-radius:8px;background:#fef2f2"><label style="font-size:12px;font-weight:600">Reason for cancelling (stock goes back to ' + esc(siteName(t.fromSite)) + ')</label><input id="trc-reason" placeholder="e.g. truck cancelled, wrong items"><div id="trc-msg" style="display:none;color:#991b1b;font-size:12px;margin-top:4px"></div></div>'
     + '<div class="modal-actions">'
-    + (t.status === 'in_transit' && t.fromSite === here && canTransfer() ? '<button class="btn btn-danger" onclick="cancelTransfer(\'' + t.id + '\')">Cancel transfer</button>' : '')
+    + (t.status === 'in_transit' && t.fromSite === here && canTransfer() ? '<button class="btn btn-danger" onclick="cancelTransfer(\'' + t.id + '\')">Cancel transfer</button><button class="btn btn-secondary" onclick="openEditTransfer(\'' + t.id + '\')">Edit items</button>' : '')
     + '<button class="btn btn-secondary" onclick="printTransferSlip(\'' + t.id + '\')">Print slip</button>'
     + (t.status === 'in_transit' && t.toSite === here && canTransfer() ? '<button class="btn btn-primary" onclick="openReceiveTransfer(\'' + t.id + '\')">Receive</button>' : '')
     + '<button class="btn btn-secondary" onclick="closeModal(\'tr-detail-modal\')">Close</button></div>';
@@ -9571,7 +9698,7 @@ function renderLogs() {
     rowsHtml += '<tr class="lg-row" data-id="' + log.id + '" onclick="openLogDetail(\'' + log.id + '\')" title="Click to view details">'
       + '<td class="lg-time">' + new Date(log.date).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', hour12: true }) + '</td>'
       + '<td><strong>' + esc(item ? item.name : 'Deleted Item') + '</strong>' + (item && item.sku ? '<div class="lg-sub">' + esc(item.sku) + '</div>' : '') + '</td>'
-      + '<td><span class="lg-type ' + (typeDot[log.type] || '') + '">' + (isTransferLog(log) ? (adjustDelta(log) < 0 ? 'Transfer out' : (log.varianceReason === 'Transfer cancelled' ? 'Transfer returned' : 'Transfer in')) : (typeLbl[log.type] || esc(log.type))) + '</span></td>'
+      + '<td><span class="lg-type ' + (typeDot[log.type] || '') + '">' + (isTransferLog(log) ? (adjustDelta(log) < 0 ? 'Transfer out' : (log.varianceReason === 'Transfer cancelled' || log.varianceReason === 'Transfer edited' ? 'Transfer returned' : 'Transfer in')) : (typeLbl[log.type] || esc(log.type))) + '</span></td>'
       + '<td class="lg-qty ' + qtyCls + '">' + (delta > 0 ? '+' : delta < 0 ? '−' : '') + fmtInt(Math.abs(delta)) + ' <span class="lg-unit">' + esc(item ? (item.unit || '') : '') + '</span>'
       + (log.absQty != null ? '<div class="lg-sub">Stock after: ' + fmtInt(log.absQty) + '</div>' : '') + '</td>'
       + '<td class="lg-by">' + esc(log.by || '—') + '</td>'
@@ -17949,7 +18076,7 @@ function weeklyCostFor(from, to, opts) {
       var delta = adjustDelta(l);
       if (!delta) return;
       var c = (l.costAmount !== undefined && l.costAmount !== null) ? Math.abs(l.costAmount) : Math.abs(delta) * (item ? (item.cost || 0) : 0);
-      if (isTransferLog(l)) { if (delta < 0) r.trOut += c; else r.trIn += c; return; } // moved between sites, not used
+      if (isTransferLog(l)) { if (delta < 0) r.trOut += c; else if (l.varianceReason === 'Transfer cancelled' || l.varianceReason === 'Transfer edited') r.trOut -= c; else r.trIn += c; return; } // moved between sites, not used
       if (isRecordCorrection(l)) { r.corrCount++; if (delta < 0) r.corrShort += c; else r.corrFound += c; return; }
       if (delta < 0) r.shortage += c; else r.excess += c;
     }
