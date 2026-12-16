@@ -3717,6 +3717,7 @@ body.sb2 .dash-kpi, body.sb2 .dash-section { border-color: var(--border); box-sh
     <hr style="border:none;border-top:1px solid var(--border);margin:16px 0 12px">
     <p style="color:var(--muted);font-size:13px;margin-bottom:4px">🧪 <strong>Test Mode</strong></p>
     <p style="color:var(--muted);font-size:11px;margin-bottom:10px">Shows only the items you pick below — everywhere, for every account (Inventory, pickers, reports, requests, exports). Nothing is deleted; turning it off restores the full catalog instantly.</p>
+    <div id="tm-site-note" style="font-size:11px;color:#7c3aed;margin-bottom:6px"></div>
     <div id="testmode-status" style="font-size:12px;font-weight:600;margin-bottom:8px"></div>
     <div style="position:relative;margin-bottom:8px">
       <input type="text" id="tm-item-search" placeholder="Type to add an item…" autocomplete="off"
@@ -3839,7 +3840,26 @@ var stocktakeLock = false; // when true, all transactions are blocked
 
 // ─── TEST MODE (global item-visibility whitelist) ─────────────────────────────
 var testModeActive = false;
-var testModeItemIds = []; // item ids allowed to be visible while active
+var testModeItemIds = []; // item ids allowed to be visible while active (for the CURRENT site)
+// Each site has its own Test Mode (on/off + item list). Cabuyao uses the
+// original settings keys; other sites use "testModeActive:<site>" /
+// "testModeItemIds:<site>". testModeActive / testModeItemIds always hold the
+// current site's values (see _tmUseSite).
+var TM_SITE = {};
+function _tmKey(kind, site) { site = site || currentSite; return (kind === 'active' ? 'testModeActive' : 'testModeItemIds') + (site && site !== SITE_DEFAULT ? ':' + site : ''); }
+function _tmUseSite() {
+  var t = TM_SITE[currentSite] || { active: false, ids: [] };
+  testModeActive = !!t.active; testModeItemIds = (t.ids || []).slice();
+  testModePreview = false;
+}
+// Reads one Test Mode settings row (any site). Returns the site it belongs to, or null.
+function _tmReadSetting(key, value) {
+  var m = String(key || '').match(/^testMode(Active|ItemIds)(?::(.+))?$/); if (!m) return null;
+  var site = m[2] || SITE_DEFAULT, t = TM_SITE[site] || (TM_SITE[site] = { active: false, ids: [] });
+  if (m[1] === 'Active') t.active = value === 'true';
+  else { try { var v = JSON.parse(value); if (Array.isArray(v)) t.ids = v; } catch (e) {} }
+  return site;
+}
 // Superuser-only "Preview as team": while on, the superuser's own screen
 // shows only the Test Mode items, exactly like everyone else sees. Kept in
 // memory only (never saved), so it only affects this screen and resets on
@@ -3849,7 +3869,7 @@ var testModePreview = false;
 // The single choke point every "browse the catalog" surface should read from
 // instead of db.items directly, so hidden items disappear everywhere at once.
 function catalogItems() {
-  if (!testModeActive || currentSite !== SITE_DEFAULT) return db.items;
+  if (!testModeActive) return db.items;
   return db.items.filter(function(i) { return testModeItemIds.indexOf(i.id) !== -1; });
 }
 // Test-mode bypass for superuser search/browse: lets a superuser still find and
@@ -3861,10 +3881,10 @@ function catalogItemsForSearch() {
   return catalogItems();
 }
 function isLogVisible(l) {
-  return !testModeActive || currentSite !== SITE_DEFAULT || testModeItemIds.indexOf(l.itemId) !== -1;
+  return !testModeActive || testModeItemIds.indexOf(l.itemId) !== -1;
 }
 function isReqVisible(r) {
-  return !testModeActive || currentSite !== SITE_DEFAULT || testModeItemIds.indexOf(r.itemId) !== -1;
+  return !testModeActive || testModeItemIds.indexOf(r.itemId) !== -1;
 }
 
 // ─── SITES (more than one warehouse) ─────────────────────────────────────────
@@ -3909,6 +3929,7 @@ function _siteCapture() {
   _siteIndex();
   _siteApply();
 }
+var _tmLastSite = null;
 function _siteApply() {
   if (!multiSiteReady() && currentSite !== SITE_DEFAULT) currentSite = SITE_DEFAULT;
   var s = currentSite;
@@ -3919,6 +3940,7 @@ function _siteApply() {
   db.reconciliations = RAW.reconciliations.filter(function(r) { return recSiteOf(r) === s; });
   if (RAW.reqs && RAW.reqs.length) db_reqs = RAW.reqs.filter(function(r) { return reqSiteOf(r) === s; });
   document.body.setAttribute('data-site', s);
+  if (typeof _tmUseSite === 'function' && _tmLastSite !== s) { _tmLastSite = s; _tmUseSite(); }
 }
 function _siteScopeReqs() { RAW.reqs = (db_reqs || []).slice(); db_reqs = RAW.reqs.filter(function(r) { return reqSiteOf(r) === currentSite; }); }
 
@@ -3947,6 +3969,7 @@ function _siteAfterRole() {
   renderSiteChip();
 }
 function _siteRerender() {
+  try { if (typeof applyTestMode === 'function') applyTestMode(); } catch (e) {}
   try { updateSummary(); renderInventory(); renderLogs(); renderReorder(); renderRequests(); updateRequestBadge(); } catch (e) { console.warn(e); }
   var act = document.querySelector('.tab-panel.active');
   if (act) { var t = act.id.replace('tab-', ''); if (t === 'dashboard' && typeof renderDashboard === 'function') renderDashboard(); if (t === 'report') { try { renderReport(); renderVariance(); } catch (e) {} } if (t === 'transfers') renderTransfers(); }
@@ -8348,6 +8371,8 @@ async function loadGlobalSettings() {
     if (settingsMap['testModeActive'] !== undefined) {
       testModeActive = settingsMap['testModeActive'] === 'true';
     }
+    Object.keys(settingsMap).forEach(function(k) { _tmReadSetting(k, settingsMap[k]); });
+    _tmUseSite();
     if (settingsMap[SUPPLIER_DIR_KEY] !== undefined) {
       try {
         var supDirParsed = JSON.parse(settingsMap[SUPPLIER_DIR_KEY]);
@@ -8480,16 +8505,9 @@ function startRealtime() {
             }
           } catch(e) {}
         }
-        if (row.key === 'testModeItemIds') {
-          try {
-            var idsRt = JSON.parse(row.value);
-            if (Array.isArray(idsRt)) { testModeItemIds = idsRt; applyTestMode(); }
-          } catch(e) {}
-        }
-        if (row.key === 'testModeActive') {
-          testModeActive = row.value === 'true';
-          applyTestMode();
-        }
+        // Test Mode for any site: only the current site's change touches this screen
+        var _tmSite = _tmReadSetting(row.key, row.value);
+        if (_tmSite && _tmSite === currentSite) { var _pv = testModePreview; _tmUseSite(); testModePreview = _pv && testModeActive; applyTestMode(); }
       })
       .on('presence', { event: 'sync' }, function() {
         renderOnlineUsers();
@@ -18208,7 +18226,8 @@ function applyTestMode() {
     previewBtn.textContent = testModePreview ? 'Show all items again' : 'Preview as team';
   }
   var labelEl = document.getElementById('testmode-label');
-  if (labelEl) labelEl.textContent = testModePreview ? 'Previewing as team' : 'Test Mode';
+  var _tmSiteLbl = (typeof _siteHasOthers === 'function' && _siteHasOthers()) ? ' · ' + siteName(currentSite) : '';
+  if (labelEl) labelEl.textContent = (testModePreview ? 'Previewing as team' : 'Test Mode') + _tmSiteLbl;
   if (banner) banner.classList.toggle('preview', !!testModePreview);
   var popN = document.getElementById('tm-pop-n');
   if (popN) popN.textContent = fmtInt(_tmLiveIds().length);
@@ -18237,12 +18256,14 @@ function applyTestMode() {
 }
 
 async function saveTestModeGlobal() {
+  TM_SITE[currentSite] = { active: testModeActive, ids: testModeItemIds.slice() }; // this site's Test Mode only
   if (!sb) return;
+  var ka = _tmKey('active'), ki = _tmKey('ids');
   try {
-    await sb.from('settings').delete().eq('key', 'testModeActive');
-    await sb.from('settings').insert([{ key: 'testModeActive', value: testModeActive ? 'true' : 'false' }]);
-    await sb.from('settings').delete().eq('key', 'testModeItemIds');
-    await sb.from('settings').insert([{ key: 'testModeItemIds', value: JSON.stringify(testModeItemIds) }]);
+    await sb.from('settings').delete().eq('key', ka);
+    await sb.from('settings').insert([{ key: ka, value: testModeActive ? 'true' : 'false' }]);
+    await sb.from('settings').delete().eq('key', ki);
+    await sb.from('settings').insert([{ key: ki, value: JSON.stringify(testModeItemIds) }]);
   } catch(e) {}
 }
 
@@ -18255,7 +18276,7 @@ async function toggleTestMode() {
   testModeActive = !testModeActive;
   applyTestMode();
   await saveTestModeGlobal();
-  logAudit('Test Mode ' + (testModeActive ? 'enabled' : 'disabled'), testModeItemIds.length + ' item(s) whitelisted');
+  logAudit('Test Mode ' + (testModeActive ? 'enabled' : 'disabled'), (_siteHasOthers() ? siteName(currentSite) + ' · ' : '') + testModeItemIds.length + ' item(s) whitelisted');
 }
 
 // Superuser only: flip their own screen between the full catalog and the
@@ -18290,9 +18311,12 @@ function renderTestModeSettings() {
   var btnEl    = document.getElementById('tm-toggle-btn');
   if (!statusEl || !chipsEl || !btnEl) return; // settings modal not open yet
 
+  var _sp = _siteHasOthers() ? siteName(currentSite) + ' · ' : '';
   statusEl.textContent = testModeActive
-    ? '🧪 Active — ' + _tmLiveIds().length + ' of ' + db.items.length + ' items visible'
-    : 'Off — everyone sees the full catalog (' + db.items.length + ' items)';
+    ? '🧪 ' + _sp + 'Active — ' + _tmLiveIds().length + ' of ' + db.items.length + ' items visible'
+    : _sp + 'Off — everyone sees the full catalog (' + db.items.length + ' items)';
+  var hdr = document.getElementById('tm-site-note');
+  if (hdr) hdr.textContent = _siteHasOthers() ? 'This is ' + siteName(currentSite) + '\'s Test Mode. Each site has its own — switch site (📍) to set up the other one.' : '';
   statusEl.style.color = testModeActive ? '#7c3aed' : 'var(--muted)';
 
   chipsEl.innerHTML = testModeItemIds.map(function(id) {
